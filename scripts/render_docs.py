@@ -22,7 +22,6 @@ SOURCES = [
     (HOME_CLAUDE / "conventions.md", "conventions", "Standard of work"),
     (HOME_CLAUDE / "workbench.md", "workbench", "Workflow"),
     (REPO_ROOT / "workspace-router.md", "workspace-router", "Workflow"),
-    (HOME_CLAUDE / "RTK.md", "rtk", "Tooling standards"),
     (REPO_ROOT / "README.md", "readme", "Environment reference"),
 ]
 
