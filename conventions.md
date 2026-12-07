@@ -56,3 +56,11 @@ These rules exist so code can be understood and extended without reading the ful
 - **One concept per file** — a file that imports from itself or has unrelated exports should be split
 - **Flat over nested** — max 2 levels of nesting before extracting a function
 - **Consistent patterns** — if the codebase does X one way, do it that way; don't introduce a new pattern without a strong reason
+
+## Session Size
+
+Long chats re-read their whole context on every call, so keep them small:
+
+- **One topic per chat** — start a new chat for a new topic; Workbench tickets, documents and memories carry the state
+- **Progress goes on the ticket** — a working session records progress on its ticket and messages the coordinator once, when done or blocked
+- **Fresh over long** — prefer a fresh session with a short brief over reusing a very long one

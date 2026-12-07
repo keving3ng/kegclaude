@@ -191,6 +191,8 @@ Edit either source file in kegclaude and every future session picks it up automa
 
 `conventions.md` includes the shared testing rules (behaviour via public interfaces, no duplicate or trivial tests, table-driven cases, named regression tests, tests that fail without their change, and a suite-size check when adding many tests), so they apply to every Claude Code session and project.
 
+`conventions.md` also includes the session-size rules (one topic per chat, progress on the ticket with one message to the coordinator when done or blocked, and a fresh session with a short brief over a very long one). They come from a 14-day audit of Mac sessions in which cache reads were 66% of cost and four long chats were 55%.
+
 Per-project CLAUDE.md files should only contain project-specific overrides.
 
 ---
@@ -229,6 +231,18 @@ Already installed: `jq`, `gh`. Skipped: `comby` (deprecated).
 | `voiceEnabled` | `true` | Hold-to-talk voice dictation |
 | `skipDangerousModePermissionPrompt` | `true` | Already accepted the bypass prompt |
 | `permissions.allow` | `["Bash(chmod:*)"]` | Allow chmod without prompting — set in `settings.local.json`, not tracked in repo |
+
+### Auto-compaction at 200k (not yet applied)
+
+Planned: compact sessions near 200k tokens instead of the default window. The current Claude Code docs (checked 2026-12-07) list these ways to set it:
+
+- `"autoCompactWindow": 200000` in `~/.claude/settings.json` applies to every model. A per-model window saved with `/autocompact` (stored under `modelSettings`) takes precedence over it for that model.
+- `CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000` in the environment takes precedence over the setting, the `/autocompact` command and the `--autocompact` flag.
+- `/autocompact` with no value shows the current session's window.
+
+The docs say the desktop app reads the same settings files as the terminal. They also say a local Desktop session runs its own Claude Code version, shown in the Code tab, and Desktop scheduled tasks use a 1M window when no window is set. Whether a Desktop session honours a 200k window has not been checked yet.
+
+Open: add `autoCompactWindow` to `~/.claude/settings.json` on the Mac, run `/autocompact` in a terminal and a Desktop session to confirm 200k, and watch one long session compact near 200k. Then add `autoCompactWindow` to the table above and remove this section.
 
 ---
 
