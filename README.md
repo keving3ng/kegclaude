@@ -189,6 +189,8 @@ A global `CLAUDE.md` is loaded by Claude Code in every session, regardless of pr
 
 Edit either source file in kegclaude and every future session picks it up automatically.
 
+`conventions.md` includes the shared testing rules (behaviour via public interfaces, no duplicate or trivial tests, table-driven cases, named regression tests, tests that fail without their change, and a suite-size check when adding many tests), so they apply to every Claude Code session and project.
+
 Per-project CLAUDE.md files should only contain project-specific overrides.
 
 ---
@@ -279,4 +281,4 @@ Key facts Claude carries across sessions (stored in `~/.claude/projects/*/memory
 | `~/.claude/tools.md` | Symlink → `kegclaude/tools.md` |
 | `~/.claude/conventions.md` | Symlink → `kegclaude/conventions.md` |
 | `kegclaude/tools.md` | Source of truth for installed CLI tools and usage notes |
-| `kegclaude/conventions.md` | Source of truth for coding conventions |
+| `kegclaude/conventions.md` | Source of truth for coding and testing conventions |
