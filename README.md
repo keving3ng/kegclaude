@@ -110,6 +110,8 @@ Before auto-compact fires, injects a system message reminding Claude to preserve
 
 ## Enabled Plugins
 
+A startup-size audit of these plugins, the custom skills and the MCP servers, with a proposal to trim them, is in [startup-context-audit.md](startup-context-audit.md). It is waiting for Kevin's decision; nothing has been changed yet.
+
 | Plugin | Purpose |
 |---|---|
 | `discord` | Discord bot integration — reply in channels from Claude |
