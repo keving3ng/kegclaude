@@ -8,12 +8,46 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
 from typing import Any
 
 RULE_SETTING_KEYS = ("ticket_prefixes", "timers", "layers", "unassigned_files", "restricted_apis")
 UNASSIGNED_CHOICES = ("off", "error")
 RESTRICTED_TEXT_FIELDS = ("id", "match", "use_instead")
 CHANGE_ADVICE = "rule settings change in a change of their own, which Kevin merges"
+
+
+DEFAULT_TIMER_ADVICE = "the repo's scheduler or retry module"
+UNASSIGNED_ERROR = "error"
+
+
+@dataclass(frozen=True)
+class RuleSettings:
+    """The rule settings of a valid slop.config.json, as the Python checkers read them."""
+
+    ticket_prefixes: tuple[str, ...] = ()
+    timers_allow: tuple[str, ...] = ()
+    timers_use_instead: str = DEFAULT_TIMER_ADVICE
+    layers: tuple[dict[str, Any], ...] = ()
+    unassigned_files: str = "off"
+    restricted_apis: tuple[dict[str, Any], ...] = ()
+
+    @property
+    def must_assign_files(self) -> bool:
+        return self.unassigned_files == UNASSIGNED_ERROR
+
+
+def settings_from(raw: dict[str, Any], prefixes: tuple[str, ...]) -> RuleSettings:
+    """Call after setting_problems returned nothing: the shapes are trusted here."""
+    timers = raw.get("timers", {})
+    return RuleSettings(
+        ticket_prefixes=prefixes,
+        timers_allow=tuple(timers.get("allow", [])),
+        timers_use_instead=timers.get("use_instead", DEFAULT_TIMER_ADVICE),
+        layers=tuple(raw.get("layers", [])),
+        unassigned_files=raw.get("unassigned_files", "off"),
+        restricted_apis=tuple(raw.get("restricted_apis", [])),
+    )
 
 
 def _is_text(value: object) -> bool:

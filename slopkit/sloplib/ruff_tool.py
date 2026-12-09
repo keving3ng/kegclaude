@@ -15,7 +15,7 @@ SYNTAX_ERROR_RULE = "ruff/invalid-syntax"
 RUNNER_RULES = (SYNTAX_ERROR_RULE,)
 RUFF_SYNTAX_CODES = (None, "", "invalid-syntax")
 ENABLED_BLOCK = re.compile(r"^linter\.rules\.enabled = \[\n(.*?)^\]", re.MULTILINE | re.DOTALL)
-# noqa comments must not hide a finding from the ratchet: legacy findings live in the baseline instead.
+# A noqa comment must not hide a finding from the ratchet: legacy findings live in the baseline instead.
 LINT_FLAGS = ("check", "--output-format", "json", "--ignore-noqa")
 # Everything after this is a path, even if a path in slop.config.json were to look like an option.
 END_OF_OPTIONS = "--"

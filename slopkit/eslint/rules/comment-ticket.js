@@ -1,24 +1,8 @@
 // SLOP001 keg/comment-ticket: a comment that admits a shortcut must carry a ticket id.
 
 import { kegSettings } from "./keg-settings.js";
+import { findMarker } from "./markers.js";
 import { hasTicket } from "./ticket.js";
-
-// Upper-case tags count anywhere. In lower case "todo" and "hack" are ordinary words ("the todo list"),
-// so they only count when written as a tag: "todo:" or "todo(".
-const UPPER_CASE_TAG = /\b(TODO|HACK|XXX)\b/;
-const LOWER_CASE_TAG = /\b(todo|hack|xxx)(?=\s*[:(])/i;
-const PHRASE = /\b(fixme|for now|temporary|temporarily|workaround|stopgap|quick fix)\b/i;
-const MARKERS = [UPPER_CASE_TAG, LOWER_CASE_TAG, PHRASE];
-
-function findMarker(text) {
-  for (const pattern of MARKERS) {
-    const match = pattern.exec(text);
-    if (match !== null) {
-      return match[0];
-    }
-  }
-  return null;
-}
 
 export const commentTicket = {
   meta: {

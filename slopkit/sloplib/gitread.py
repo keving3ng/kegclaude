@@ -61,3 +61,7 @@ def present_paths(root: Path) -> list[str]:
     """Every file under root that git tracks or would track: tracked plus untracked, minus ignored."""
     listed = _git(root, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
     return sorted(set(_nul_separated(listed.stdout)))
+
+
+def is_work_tree(root: Path) -> bool:
+    return _git(root, "rev-parse", "--is-inside-work-tree").stdout.strip() == "true"

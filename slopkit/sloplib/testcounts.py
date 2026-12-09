@@ -9,7 +9,7 @@ UNITTEST_RAN = re.compile(r"^Ran (\d+) tests? in ", re.MULTILINE)
 UNITTEST_DETAIL = re.compile(r"^(?:OK|FAILED) \((.*)\)\s*$", re.MULTILINE)
 UNITTEST_NOT_PASSED = ("failures", "errors", "skipped", "expected failures")
 UNITTEST_FAILED = ("failures", "errors", "unexpected successes")
-NODE_TEST_LINE = re.compile(r"^(?:#|ℹ) (pass|fail|skipped) (\d+)\s*$", re.MULTILINE)
+NODE_TEST_LINE = re.compile(r"^(?:#|\u2139) (pass|fail|skipped) (\d+)\s*$", re.MULTILINE)
 SUMMARY_LINE = re.compile(r"^.*(?:\bTests:?\s|\bin [\d.]+ ?s\b).*$", re.MULTILINE)
 SUMMARY_COUNT = re.compile(r"(\d+) (passed|failed|skipped|errors?)\b")
 

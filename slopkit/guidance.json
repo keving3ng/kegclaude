@@ -1,4 +1,9 @@
 {
+  "SLOP001": "Fix it now, or file a ticket and put its id in the comment. Do not explain a shortcut in a comment.",
+  "SLOP002": "Delete the comment and fix the code it was hiding. If the rule is wrong for this repo, change the ruff config in a separate change that Kevin merges.",
+  "SLOP003": "A timer here hides an ordering problem. Wait for the event that signals readiness. Real scheduling and retry go through the module named in timers.use_instead in slop.config.json.",
+  "SLOP004": "Move the code both layers need into a layer the importing layer may import, or call the other layer through one. A file in no layer must move under a layer's files. Do not widen layers in slop.config.json to make this pass; layer changes are merged by Kevin on their own.",
+  "SLOP005": "Use the replacement named in the message (use_instead of the restricted_apis entry). Only the paths in the entry's only_in may use the API directly. Read other members of a restricted global directly (time.monotonic), and load modules with a plain import statement.",
   "SLOP010": "Set \"strict\": true under compilerOptions in tsconfig.json and fix the type errors it reveals. Do not turn individual strict flags off.",
   "eslint/ignored-inline-config": "Delete this ESLint comment. Inline config and disable comments have no effect in this repo; fix the code it was meant to hide.",
   "eslint/parse-error": "The file does not parse. Fix the syntax error first; every other check on this file is skipped until it parses.",

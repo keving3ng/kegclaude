@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +34,7 @@ class RepoConfig:
     guidance: dict[str, str]
     baseline_retired: bool
     test_commands: tuple[tuple[str, str], ...] = ()
+    rules: rulesettings.RuleSettings = field(default_factory=rulesettings.RuleSettings)
 
 
 def _string_list(value: object, where: str) -> tuple[str, ...]:
@@ -120,6 +121,7 @@ def parse_config(text: str, root: Path) -> RepoConfig:
         guidance=_guidance(raw),
         baseline_retired=raw.get(BASELINE_KEY) == BASELINE_RETIRED,
         test_commands=_test_commands(raw),
+        rules=rulesettings.settings_from(raw, prefixes),
     )
 
 

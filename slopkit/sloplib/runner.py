@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sloplib import eslint_tool, ruff_tool, tsconfig
+from sloplib import eslint_tool, pychecks, ruff_tool, slopchecks, tsconfig
 from sloplib.config import RepoConfig, load_config
 from sloplib.findings import Finding, is_vendored_kit
 from sloplib.guidance import load_guidance
@@ -42,6 +42,8 @@ def collect_findings(context: Context) -> list[Finding]:
         findings.extend(tsconfig.strict_findings(context.root, config.tsconfig))
     if config.py_paths is not None:
         findings.extend(ruff_tool.lint(context.root, config.py_paths, context.versions))
+        findings.extend(slopchecks.python_findings(context.root, config))
+    findings.extend(slopchecks.other_file_findings(context.root, config))
     return sorted(finding for finding in findings if not is_vendored_kit(finding))
 
 
@@ -53,7 +55,8 @@ def enabled_rules(context: Context) -> set[str]:
         enabled |= set(tsconfig.RUNNER_RULES)
     if config.py_paths is not None:
         enabled |= ruff_tool.enabled_rules(context.root, config.py_paths, context.versions)
-    return enabled
+        enabled |= set(pychecks.PYTHON_RULES)
+    return enabled | set(slopchecks.LINE_RULES)
 
 
 def autofix(context: Context) -> None:
