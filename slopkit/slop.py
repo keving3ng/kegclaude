@@ -12,9 +12,9 @@ import sys
 from pathlib import Path
 
 from sloplib import commands, manifest
-from sloplib.gitread import BaseError
 from sloplib.baseline import BaselineError
 from sloplib.config import ConfigError
+from sloplib.gitread import BaseError
 from sloplib.runner import Context, load_context
 from sloplib.toolrun import ToolError
 
