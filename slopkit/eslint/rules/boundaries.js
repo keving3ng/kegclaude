@@ -15,13 +15,19 @@ function globsOf(value) {
   return Array.isArray(value) ? value : [value];
 }
 
+// Layer globs match without regard to letter case: src/Web and src/web are the same directory on macOS and Windows.
+function inLayer(relativePath, layer) {
+  const globs = globsOf(layer.files).map((glob) => glob.toLowerCase());
+  return matchesAnyGlob(relativePath.toLowerCase(), globs);
+}
+
 // A file belongs to the first layer whose `files` matches it.
 export function layerOf(relativePath, layers) {
-  return layers.find((layer) => matchesAnyGlob(relativePath, globsOf(layer.files))) ?? null;
+  return layers.find((layer) => inLayer(relativePath, layer)) ?? null;
 }
 
 function withoutExtension(target) {
-  const extension = SOURCE_EXTENSIONS.find((candidate) => target.endsWith(candidate));
+  const extension = SOURCE_EXTENSIONS.find((candidate) => target.toLowerCase().endsWith(candidate));
   return extension === undefined ? target : target.slice(0, -extension.length);
 }
 
@@ -33,7 +39,7 @@ export function importCandidates(target) {
 
 export function layerOfImport(target, layers) {
   const candidates = importCandidates(target);
-  return layers.find((layer) => candidates.some((candidate) => matchesAnyGlob(candidate, globsOf(layer.files)))) ?? null;
+  return layers.find((layer) => candidates.some((candidate) => inLayer(candidate, layer))) ?? null;
 }
 
 function isRelative(specifier) {

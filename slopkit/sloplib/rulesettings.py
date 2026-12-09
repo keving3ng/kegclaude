@@ -24,7 +24,13 @@ def _is_text_list(value: object) -> bool:
     return isinstance(value, list) and all(_is_text(item) for item in value)
 
 
-def _has_ticket(value: object, prefixes: tuple[str, ...]) -> bool:
+def has_ticket(value: object, prefixes: tuple[str, ...]) -> bool:
+    """Whether the text holds a ticket id: a prefix, a dash and digits. With no prefixes nothing is a ticket id.
+
+    tests/fixtures/ticket-cases.json holds the verdicts this shares with eslint/rules/ticket.js.
+    """
+    if not prefixes:
+        return False
     pattern = r"\b(" + "|".join(re.escape(prefix) for prefix in prefixes) + r")-\d+\b"
     return isinstance(value, str) and re.search(pattern, value) is not None
 
@@ -56,7 +62,7 @@ def _restricted_problems(entries: object, prefixes: tuple[str, ...]) -> list[str
             problems.append(f"restricted_apis: entry {label} needs id, match and use_instead")
         if not _is_text_list(entry.get("only_in", [])):
             problems.append(f"restricted_apis: entry {label} only_in must be a list of globs")
-        if not _has_ticket(entry.get("ticket"), prefixes):
+        if not has_ticket(entry.get("ticket"), prefixes):
             problems.append(
                 f"restricted_apis: entry {label} needs a ticket id with one of ticket_prefixes "
                 "(the Check ticket that asked for the restriction)"

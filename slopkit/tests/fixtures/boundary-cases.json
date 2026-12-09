@@ -1,5 +1,5 @@
 {
-  "description": "Layer and restricted-API semantics of slop.config.json. Every implementation (eslint/rules/boundaries.js, the Python checkers) must give these verdicts. A file belongs to the first layer whose `files` matches. An import target is a repo-relative path without extension, or a directory; it belongs to the first layer that matches the target, the target plus a source extension, or its index file. Verdicts: allowed (same layer or listed in may_import), denied, unassigned (file or target in no layer; a package import has target null).",
+  "description": "Layer and restricted-API semantics of slop.config.json. Every implementation (eslint/rules/boundaries.js, the Python checkers) must give these verdicts. A file belongs to the first layer whose `files` matches. An import target is a repo-relative path without extension, or a directory; it belongs to the first layer that matches the target, the target plus a source extension, or its index file. Verdicts: allowed (same layer or listed in may_import), denied, unassigned (file or target in no layer; a package import has target null). Layer globs match without regard to letter case, because src/Web and src/web are the same directory on macOS and Windows; only_in and timers.allow stay exact.",
   "layers": [
     {
       "name": "shared",
@@ -80,6 +80,14 @@
     {
       "path": "scripts/build.ts",
       "layer": null
+    },
+    {
+      "path": "src/Web/pages/home.ts",
+      "layer": "web"
+    },
+    {
+      "path": "SRC/COORDINATOR/queue.ts",
+      "layer": "coordinator"
     }
   ],
   "resolve_import": [
@@ -199,6 +207,16 @@
       "from": "src/web/pages/home.ts",
       "target": null,
       "verdict": "unassigned"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "target": "src/Coordinator/queue",
+      "verdict": "denied"
+    },
+    {
+      "from": "src/Web/pages/home.ts",
+      "target": "src/coordinator/Queue.JS",
+      "verdict": "denied"
     }
   ],
   "alias_for": [
@@ -295,6 +313,11 @@
     {
       "id": "raw-env",
       "file": "src/config.test.ts",
+      "allowed": false
+    },
+    {
+      "id": "raw-docker",
+      "file": "src/Proc/run.ts",
       "allowed": false
     }
   ]

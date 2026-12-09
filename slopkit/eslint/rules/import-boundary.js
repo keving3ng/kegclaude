@@ -23,6 +23,8 @@ export const importBoundary = {
     messages: {
       denied:
         "{{from}} may not import {{target}}. {{from}} may import: {{allowed}}. Move the code both need into a layer {{from}} may import, or call {{target}} through one. Do not add {{target}} to may_import to make this pass.",
+      unassignedTarget:
+        "{{target}} is in no layer, so {{from}} may not import it. Move it under the files of a layer {{from}} may import. A new layer is a lint config change that Kevin merges on its own.",
       unassigned:
         "This file is in no layer. Move it under a layer's files in slop.config.json. A new layer is a lint config change that Kevin merges on its own.",
     },
@@ -37,9 +39,16 @@ export const importBoundary = {
     if (fromLayer === null) {
       return unassignedFiles === "error" ? { Program: () => context.report({ loc: FIRST_LINE, messageId: "unassigned" }) } : {};
     }
+    const mustBeAssigned = unassignedFiles === "error";
     return importSourceVisitors((source) => {
       const target = resolveImport(file, source.value, aliases);
-      const targetLayer = target === null ? null : layerOfImport(target, layers);
+      if (target === null) {
+        return;
+      }
+      const targetLayer = layerOfImport(target, layers);
+      if (targetLayer === null && mustBeAssigned) {
+        context.report({ node: source, messageId: "unassignedTarget", data: { target, from: fromLayer.name } });
+      }
       if (importVerdict(fromLayer, targetLayer) === "denied") {
         const data = { from: fromLayer.name, target: targetLayer.name, allowed: allowedLayers(fromLayer, layers) };
         context.report({ node: source, messageId: "denied", data });

@@ -1,6 +1,6 @@
 {
   "name": "@keg/eslint-config",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Kevin's conventions.md as an ESLint flat config. Vendored into repos by slopkit/sync.py; not published.",
   "type": "module",
   "exports": "./index.js",

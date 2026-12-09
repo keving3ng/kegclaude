@@ -3,13 +3,13 @@
   "eslint/ignored-inline-config": "Delete this ESLint comment. Inline config and disable comments have no effect in this repo; fix the code it was meant to hide.",
   "eslint/parse-error": "The file does not parse. Fix the syntax error first; every other check on this file is skipped until it parses.",
   "keg/comment-ticket": "Fix it now, or file a ticket and put its id in the comment. Do not explain a shortcut in a comment.",
-  "keg/import-boundary": "Move the code both layers need into a layer the importing layer may import, or call the other layer through one. Do not widen may_import in slop.config.json to make this pass; layer changes are merged by Kevin on their own.",
+  "keg/import-boundary": "Move the code both layers need into a layer the importing layer may import, or call the other layer through one. A file in no layer must move under a layer's files. Do not widen layers in slop.config.json to make this pass; layer changes are merged by Kevin on their own.",
   "keg/no-bare-timers": "A timer here hides an ordering problem. Await the event or promise that signals readiness. Real scheduling and retry go through the module named in timers.use_instead in slop.config.json.",
   "keg/no-barrel-reexport": "Delete the re-export and make importers import from the file that defines the name.",
   "keg/no-inline-suppression": "Delete the comment and fix the code it was hiding. If the rule is wrong for this repo, change the lint config in a separate change that Kevin merges.",
   "keg/no-repeated-string": "Give the string one named constant at the top of the file, or in a constants module if other files need it, and use the constant.",
   "keg/no-swallowed-catch": "Use the caught error (log it with context, or return a failure that carries it) or rethrow it. If the failure is expected, test for the condition before the call.",
   "keg/prefer-path-alias": "Import through the tsconfig path alias named in the message. `slop.py fix` rewrites these.",
-  "keg/restricted-api": "Use the replacement named in the message (use_instead of the restricted_apis entry). Only the paths in the entry's only_in may use the API directly.",
+  "keg/restricted-api": "Use the replacement named in the message (use_instead of the restricted_apis entry). Only the paths in the entry's only_in may use the API directly. Read other members of a restricted global directly (process.argv), and load modules with a static import and a string literal name.",
   "ruff/invalid-syntax": "The file does not parse. Fix the syntax error first; every other check on this file is skipped until it parses."
 }
