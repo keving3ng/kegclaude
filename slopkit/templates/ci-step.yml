@@ -1,0 +1,12 @@
+# Paste into the repo's CI job after dependencies are installed.
+# fetch-depth 0 lets `check --base` read the base branch's baseline.
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- uses: actions/setup-python@v5
+  with:
+    python-version: "3.11"
+- name: slop self-check
+  run: python3 tools/slopkit/slop.py self-check
+- name: slop check
+  run: python3 tools/slopkit/slop.py check --base origin/main

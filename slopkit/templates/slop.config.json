@@ -1,0 +1,9 @@
+{
+  "ticket_prefixes": ["REPLACE"],
+  "ts": { "paths": ["src"], "react": false },
+  "py": { "paths": ["."] },
+  "timers": { "allow": [], "use_instead": "the repo's scheduler or retry module (name it here)" },
+  "layers": [],
+  "unassigned_files": "off",
+  "restricted_apis": []
+}
