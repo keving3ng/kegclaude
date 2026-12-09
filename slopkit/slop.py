@@ -11,10 +11,11 @@ import argparse
 import sys
 from pathlib import Path
 
-from sloplib import commands, manifest
+from sloplib import commands, manifest, proof, proofblock
 from sloplib.baseline import BaselineError
 from sloplib.config import ConfigError
 from sloplib.gitread import BaseError
+from sloplib.redgreen import RedGreenError
 from sloplib.runner import Context, load_context
 from sloplib.toolrun import ToolError
 
@@ -23,7 +24,7 @@ KIT_SOURCE_MARKERS = ("sync.py", "templates")
 EXIT_OK = 0
 EXIT_PROBLEMS = 1
 EXIT_CANNOT_RUN = 2
-CANNOT_RUN_ERRORS = (ConfigError, ToolError, BaselineError, BaseError)
+CANNOT_RUN_ERRORS = (ConfigError, ToolError, BaselineError, BaseError, RedGreenError)
 
 
 def is_kit_source(kit_dir: Path) -> bool:
@@ -73,6 +74,46 @@ def run_fix(_args: argparse.Namespace) -> int:
     return commands.run_fix(repo_context())
 
 
+def run_proof(args: argparse.Namespace) -> int:
+    if args.validate:
+        return proof.run_validate(args.validate, args.type)
+    required = {"--ticket": args.ticket, "--ui": args.ui, "--live": args.live, "--not-verified": args.not_verified}
+    missing = [flag for flag, value in required.items() if not value]
+    if missing:
+        print(f"slop.py proof: {', '.join(missing)} required (use `n/a: <reason>` where a line does not apply)")
+        return EXIT_CANNOT_RUN
+    request = proof.ProofRequest(
+        ticket=args.ticket,
+        base_ref=args.base,
+        red_green_parent=args.red_green,
+        red_green_command=args.red_green_command,
+        red_green_keep=args.red_green_keep,
+        ui=args.ui,
+        live=args.live,
+        not_verified=args.not_verified,
+        out_dir=args.out,
+    )
+    return proof.run_proof(repo_context(), request)
+
+
+def add_proof_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    parser = subparsers.add_parser("proof", help="run check and tests, save the output, print the ## Proof block")
+    parser.add_argument("--ticket", help="ticket id the proof is for")
+    parser.add_argument("--base", metavar="REF", help="base branch, for the baseline before -> after and check --base")
+    parser.add_argument("--red-green", metavar="PARENT", help="commit where --red-green-command must fail")
+    parser.add_argument("--red-green-command", metavar="CMD", help="the test command that fails before and passes now")
+    parser.add_argument("--red-green-keep", action="append", default=[], metavar="PATH",
+                        help="file to carry from the current tree into the parent checkout, usually the new test")
+    parser.add_argument("--ui", help="screenshot artifact names, or `n/a: <reason>`")
+    parser.add_argument("--live", help="job, release, image, url and health, or `n/a: <reason>`")
+    parser.add_argument("--not-verified", help="what was not checked and why; `nothing` is allowed")
+    parser.add_argument("--out", metavar="DIR", help="where to save full output (default: a new temp directory)")
+    parser.add_argument("--validate", metavar="FILE", help="only check that FILE holds a complete Proof block")
+    parser.add_argument("--type", action="append", default=[], choices=sorted(proofblock.REQUIRED_BY_CHANGE_TYPE),
+                        help="with --validate: kind of change, which decides the lines that may not be n/a")
+    parser.set_defaults(handler=run_proof)
+
+
 def add_baseline_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     baseline = subparsers.add_parser("baseline", help="create or shrink slop-baseline.json")
     action = baseline.add_mutually_exclusive_group(required=True)
@@ -99,6 +140,7 @@ def build_parser() -> argparse.ArgumentParser:
     report.set_defaults(handler=run_report)
     fix = subparsers.add_parser("fix", help="run eslint and ruff autofix, tighten the baseline, then check")
     fix.set_defaults(handler=run_fix)
+    add_proof_parser(subparsers)
     return parser
 
 

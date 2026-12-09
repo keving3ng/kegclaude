@@ -8,8 +8,9 @@ so it cannot be compared for "looser": any change counts, and is merged on its o
 from __future__ import annotations
 
 import re
-import tomllib
 from pathlib import Path, PurePosixPath
+
+import tomllib
 
 from sloplib.findings import VENDORED_KIT_PREFIX
 from sloplib.gitread import changed_paths, file_at, present_paths

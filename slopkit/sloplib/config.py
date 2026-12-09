@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,8 @@ BASELINE_KEY = "baseline"
 BASELINE_RETIRED = "retired"
 PLACEHOLDER_PREFIX = "REPLACE"
 OPTION_PREFIX = "-"
+TEST_NAME = re.compile(r"[A-Za-z0-9_-]+")
+BAD_TEST_ENTRY = "proof.tests entries need a command and a name made of letters, digits, - or _"
 
 
 class ConfigError(Exception):
@@ -28,6 +31,7 @@ class RepoConfig:
     tsconfig: str
     guidance: dict[str, str]
     baseline_retired: bool
+    test_commands: tuple[tuple[str, str], ...] = ()
 
 
 def _string_list(value: object, where: str) -> tuple[str, ...]:
@@ -73,6 +77,20 @@ def _guidance(raw: dict[str, Any]) -> dict[str, str]:
     return {str(rule): str(text) for rule, text in guidance.items()}
 
 
+def _test_commands(raw: dict[str, Any]) -> tuple[tuple[str, str], ...]:
+    """The repo's test commands for `slop.py proof`: proof.tests is a list of {name, command}."""
+    tests = (raw.get("proof") or {}).get("tests", [])
+    if not isinstance(tests, list) or not all(isinstance(test, dict) for test in tests):
+        raise ConfigError(f"{CONFIG_NAME}: proof.tests must be a list of objects with name and command")
+    commands = []
+    for test in tests:
+        name, command = test.get("name"), test.get("command")
+        if not isinstance(name, str) or not isinstance(command, str) or not TEST_NAME.fullmatch(name):
+            raise ConfigError(f"{CONFIG_NAME}: {BAD_TEST_ENTRY}")
+        commands.append((name, command))
+    return tuple(commands)
+
+
 def parse_config(text: str, root: Path) -> RepoConfig:
     try:
         raw = json.loads(text)
@@ -96,6 +114,7 @@ def parse_config(text: str, root: Path) -> RepoConfig:
         tsconfig=tsconfig,
         guidance=_guidance(raw),
         baseline_retired=raw.get(BASELINE_KEY) == BASELINE_RETIRED,
+        test_commands=_test_commands(raw),
     )
 
 
