@@ -3,9 +3,7 @@
   "planned": {
     "keg/prefer-path-alias": "AGENTCONFIG-25",
     "keg/no-barrel-reexport": "AGENTCONFIG-25",
-    "keg/restricted-api": "AGENTCONFIG-25",
-    "keg/no-repeated-string": "AGENTCONFIG-24",
-    "keg/no-swallowed-catch": "AGENTCONFIG-24"
+    "keg/restricted-api": "AGENTCONFIG-25"
   },
   "conventions": [
     {

@@ -1,6 +1,11 @@
 {
   "SLOP010": "Set \"strict\": true under compilerOptions in tsconfig.json and fix the type errors it reveals. Do not turn individual strict flags off.",
+  "eslint/ignored-inline-config": "Delete this ESLint comment. Inline config and disable comments have no effect in this repo; fix the code it was meant to hide.",
   "eslint/parse-error": "The file does not parse. Fix the syntax error first; every other check on this file is skipped until it parses.",
-  "eslint/unused-disable-directive": "Delete this eslint-disable comment. Nothing it names is reported here any more.",
+  "keg/comment-ticket": "Fix it now, or file a ticket and put its id in the comment. Do not explain a shortcut in a comment.",
+  "keg/no-bare-timers": "A timer here hides an ordering problem. Await the event or promise that signals readiness. Real scheduling and retry go through the module named in timers.use_instead in slop.config.json.",
+  "keg/no-inline-suppression": "Delete the comment and fix the code it was hiding. If the rule is wrong for this repo, change the lint config in a separate change that Kevin merges.",
+  "keg/no-repeated-string": "Give the string one named constant at the top of the file, or in a constants module if other files need it, and use the constant.",
+  "keg/no-swallowed-catch": "Use the caught error (log it with context, or return a failure that carries it) or rethrow it. If the failure is expected, test for the condition before the call.",
   "ruff/invalid-syntax": "The file does not parse. Fix the syntax error first; every other check on this file is skipped until it parses."
 }

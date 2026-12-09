@@ -1,10 +1,10 @@
 {
   "name": "@keg/eslint-config",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Kevin's conventions.md as an ESLint flat config. Vendored into repos by slopkit/sync.py; not published.",
   "type": "module",
   "exports": "./index.js",
-  "files": ["index.js", "convention-rules.js", "repo-config.js"],
+  "files": ["index.js", "convention-rules.js", "repo-config.js", "rules"],
   "peerDependencies": {
     "eslint": "10.16.0",
     "eslint-import-resolver-typescript": "4.4.6",

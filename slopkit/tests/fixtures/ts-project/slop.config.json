@@ -1,4 +1,5 @@
 {
   "ticket_prefixes": ["TEST"],
-  "ts": { "paths": ["src"] }
+  "ts": { "paths": ["src"] },
+  "timers": { "allow": ["src/scheduler/**"], "use_instead": "retryLater() in src/scheduler/retry.ts" }
 }

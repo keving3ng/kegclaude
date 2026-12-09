@@ -16,8 +16,9 @@ NODE_MODULES = KIT_DIR / "node_modules"
 ESLINT = NODE_MODULES / ".bin" / "eslint"
 CONVENTIONS_MD = KIT_DIR.parent / "conventions.md"
 RUNNER_RULES = {"SLOP010"}
-UNUSED_DISABLE = "eslint/unused-disable-directive"
+IGNORED_INLINE_CONFIG = "eslint/ignored-inline-config"
 JUDGMENT = "judgment (prose)"
+MAX_SHOWN_OUTPUT = 4000
 INSTALL_HINT = "kit dev dependencies are missing: run `npm ci` in slopkit/ first"
 
 
@@ -42,17 +43,25 @@ class FixtureVerdictTest(KitNodeCase):
         expected = load_json(FIXTURE / "expected-violations.json")
         reported = {}
         for result in results:
-            rules = {message["ruleId"] or UNUSED_DISABLE for message in result["messages"]}
+            rules = {message["ruleId"] or IGNORED_INLINE_CONFIG for message in result["messages"]}
             reported[Path(result["filePath"]).relative_to(FIXTURE).as_posix()] = sorted(rules)
-        wanted = {path: [] for path in reported} | {path: [rule] for path, rule in expected.items()}
+        wanted = {path: [] for path in reported} | expected
         self.assertEqual(reported, wanted)
 
     def test_every_rule_the_kit_sets_has_a_violation_fixture(self) -> None:
         script = "import('./eslint/convention-rules.js').then((m) => console.log(JSON.stringify(m.conventionRules)))"
         printed = subprocess.run(["node", "-e", script], cwd=KIT_DIR, capture_output=True, text=True, check=True)
         configured = {rule for rule, setting in json.loads(printed.stdout).items() if setting != "off"}
-        covered = set(load_json(FIXTURE / "expected-violations.json").values())
+        covered = {rule for rules in load_json(FIXTURE / "expected-violations.json").values() for rule in rules}
         self.assertEqual(configured - covered, set())
+
+
+class KegRuleTest(KitNodeCase):
+    def test_rule_tester_suites_for_the_keg_rules_pass(self) -> None:
+        suites = sorted(str(path) for path in (KIT_DIR / "tests" / "js").glob("*.test.mjs"))
+        self.assertGreater(len(suites), 0)
+        done = subprocess.run(["node", "--test", *suites], cwd=KIT_DIR, capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0, done.stdout[-MAX_SHOWN_OUTPUT:])
 
 
 class PinnedVersionsTest(unittest.TestCase):

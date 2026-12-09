@@ -12,6 +12,7 @@ import tseslint from "typescript-eslint";
 
 import { conventionRules, testFileRules } from "./convention-rules.js";
 import { readRepoConfig } from "./repo-config.js";
+import { kegPlugin } from "./rules/index.js";
 
 const TS_EXTENSIONS = "{ts,tsx,mts,cts}";
 const IGNORED = ["**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "tools/slopkit/**"];
@@ -41,7 +42,7 @@ function typescriptBlock(repo) {
     name: "keg/typescript",
     files: sourceGlobs(repo.tsPaths),
     extends: [tseslint.configs.strictTypeChecked],
-    plugins: { "import-x": importX },
+    plugins: { "import-x": importX, keg: kegPlugin },
     languageOptions: {
       globals: GLOBALS_THAT_SHARE_A_BANNED_NAME,
       parserOptions: { projectService: true, tsconfigRootDir: repo.root },
@@ -66,7 +67,7 @@ export function kegConfig({ root }) {
   const repo = readRepoConfig(root);
   return tseslint.config(
     { name: "keg/ignores", ignores: IGNORED },
-    { name: "keg/linter-options", linterOptions: { reportUnusedDisableDirectives: "error" } },
+    { name: "keg/linter-options", linterOptions: { noInlineConfig: true } },
     typescriptBlock(repo),
     testFilesBlock(repo),
   );

@@ -85,17 +85,27 @@ const errorHandlingRules = {
   "@typescript-eslint/only-throw-error": ERROR,
 };
 
+const kegRules = {
+  "keg/comment-ticket": ERROR,
+  "keg/no-inline-suppression": ERROR,
+  "keg/no-bare-timers": ERROR,
+  "keg/no-swallowed-catch": ERROR,
+  "keg/no-repeated-string": ERROR,
+};
+
 export const conventionRules = {
   ...typeSafetyRules,
   ...importRules,
   ...sizeAndShapeRules,
   ...magicNumberRules,
   ...errorHandlingRules,
+  ...kegRules,
 };
 
 // Test files state literal inputs and expected values, and nest describe/it callbacks.
 export const testFileRules = {
   "@typescript-eslint/no-magic-numbers": "off",
+  "keg/no-repeated-string": "off",
   "max-lines-per-function": "off",
   "max-nested-callbacks": [ERROR, MAX_NESTED_CALLBACKS_IN_TESTS],
 };

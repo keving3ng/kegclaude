@@ -11,8 +11,8 @@ from sloplib.toolrun import ToolError, run_for_json, run_tool
 NAME = "eslint"
 NPM_PACKAGES = ("eslint", "typescript-eslint", "eslint-plugin-import-x", "eslint-import-resolver-typescript")
 PARSE_ERROR_RULE = "eslint/parse-error"
-UNUSED_DISABLE_RULE = "eslint/unused-disable-directive"
-RUNNER_RULES = (PARSE_ERROR_RULE, UNUSED_DISABLE_RULE)
+IGNORED_INLINE_CONFIG_RULE = "eslint/ignored-inline-config"
+RUNNER_RULES = (PARSE_ERROR_RULE, IGNORED_INLINE_CONFIG_RULE)
 PROBE_FILE_NAME = "__slop_probe__.ts"
 SEVERITY_OFF = (0, "off")
 # eslint-disable comments must not hide a finding from the ratchet: legacy findings live in the baseline instead.
@@ -36,7 +36,7 @@ def binary(root: Path, versions: dict[str, Any]) -> str:
 def _rule_id(message: dict[str, Any]) -> str:
     if message.get("ruleId"):
         return str(message["ruleId"])
-    return PARSE_ERROR_RULE if message.get("fatal") else UNUSED_DISABLE_RULE
+    return PARSE_ERROR_RULE if message.get("fatal") else IGNORED_INLINE_CONFIG_RULE
 
 
 def _file_findings(root: Path, result: dict[str, Any]) -> list[Finding]:
