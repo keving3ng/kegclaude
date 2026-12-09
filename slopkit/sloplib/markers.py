@@ -11,7 +11,7 @@ import re
 
 UPPER_CASE_TAG = re.compile(r"\b(TODO|HACK|XXX)\b")
 LOWER_CASE_TAG = re.compile(r"\b(todo|hack|xxx)(?=\s*[:(])", re.IGNORECASE)
-PHRASE = re.compile(r"\b(fixme|for now|temporary|temporarily|workaround|stopgap|quick fix)\b", re.IGNORECASE)
+PHRASE = re.compile(r"\b(fixme|for now|temporarily|workaround|stopgap|quick fix)\b", re.IGNORECASE)
 MARKERS = (UPPER_CASE_TAG, LOWER_CASE_TAG, PHRASE)
 
 

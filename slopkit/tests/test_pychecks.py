@@ -111,12 +111,14 @@ class CheckSourceTest(unittest.TestCase):
             "# Parses the header.\nvalue = 1\n": [],
             "# TODO(TEST-12): remove after the migration\n": [],
             '"""Encodes as UTF-8."""\n': [],
+            '"""Prune old transcripts, scratch files, and temporary outputs."""\n': [],
+            "# switched off temporarily\n": [(1, "SLOP001")],
             'text = "TODO: this is data, not a comment"\n': [],
             "# TODO: handle UTF-8\n": [(1, "SLOP001")],
             "value = 1  # good enough for now\n": [(1, "SLOP001")],
             '"""Module.\n\nTODO: split this file.\n"""\n': [(1, "SLOP001")],
             'def run() -> None:\n    """A quick fix for the queue."""\n': [(2, "SLOP001")],
-            'class Job:\n    """Temporary job, see OTHER-5."""\n': [(2, "SLOP001")],
+            'class Job:\n    """Stopgap job, see OTHER-5."""\n': [(2, "SLOP001")],
             "def broken(:\n    pass  # FIXME\n": [(2, "SLOP001")],
         })
 

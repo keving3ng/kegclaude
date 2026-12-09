@@ -1,5 +1,5 @@
 {
-  "description": "Which comment texts hold a shortcut marker (SLOP001, keg/comment-ticket), and the marker as written. eslint/rules/markers.js and sloplib/markers.py must both give these verdicts. Whether the comment also holds a ticket id is ticket-cases.json.",
+  "description": "Which comment texts hold a shortcut marker (SLOP001, keg/comment-ticket), and the marker as written. eslint/rules/markers.js and sloplib/markers.py must both give these verdicts. Whether the comment also holds a ticket id is ticket-cases.json. The word \"temporary\" is not a marker: it is ordinary prose (\"temporary outputs\"); \"temporarily\" still is.",
   "cases": [
     {
       "text": " TODO: handle UTF-8 input",
@@ -32,10 +32,6 @@
     {
       "text": " good enough for now",
       "marker": "for now"
-    },
-    {
-      "text": " Temporary flag",
-      "marker": "Temporary"
     },
     {
       "text": " temporarily off",
@@ -72,6 +68,22 @@
     {
       "text": "",
       "marker": null
+    },
+    {
+      "text": " Prune old agent transcripts, scratch files, and temporary outputs.",
+      "marker": null
+    },
+    {
+      "text": " A semi-temporary bot per prototype.",
+      "marker": null
+    },
+    {
+      "text": " Temporary flag",
+      "marker": null
+    },
+    {
+      "text": " temporarily off",
+      "marker": "temporarily"
     }
   ]
 }

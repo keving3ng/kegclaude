@@ -10,6 +10,8 @@ ruleTester.run("keg/comment-ticket", commentTicket, {
     "/* workaround for the proxy reset, tracked in BENCH-7 */",
     "// Encodes as UTF-8.",
     "// The todo list page renders here.",
+    "// Prune scratch files and temporary outputs.",
+    "// temporary flag",
   ],
   invalid: [
     { code: "// TODO: handle UTF-8 input", errors: [needsTicket("TODO")] },
@@ -19,7 +21,6 @@ ruleTester.run("keg/comment-ticket", commentTicket, {
     { code: "// todo: tidy this", errors: [needsTicket("todo")] },
     { code: "// hack(me): skip the cache", errors: [needsTicket("hack")] },
     { code: "// good enough for now", errors: [needsTicket("for now")] },
-    { code: "// temporary flag", errors: [needsTicket("temporary")] },
     { code: "// temporarily off", errors: [needsTicket("temporarily")] },
     { code: "// workaround", errors: [needsTicket("workaround")] },
     { code: "// stopgap until the API lands", errors: [needsTicket("stopgap")] },
