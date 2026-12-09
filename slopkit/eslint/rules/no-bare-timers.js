@@ -1,6 +1,7 @@
 // SLOP003 keg/no-bare-timers: timers and sleeps hide ordering problems. Only the paths in timers.allow may use them.
 
 import { matchesAnyGlob, repoRelativePath } from "./glob.js";
+import { globalReferences } from "./global-references.js";
 import { kegSettings, timerAdvice } from "./keg-settings.js";
 
 const TIMER_GLOBALS = new Set(["setTimeout", "setInterval", "setImmediate"]);
@@ -40,10 +41,9 @@ function isRequireOfTimers(node) {
 function timerVisitors(context, report) {
   return {
     "Program:exit"(node) {
-      const globalScope = context.sourceCode.getScope(node);
-      for (const reference of globalScope.through) {
-        if (TIMER_GLOBALS.has(reference.identifier.name)) {
-          report(reference.identifier, reference.identifier.name);
+      for (const identifier of globalReferences(context.sourceCode, node)) {
+        if (TIMER_GLOBALS.has(identifier.name)) {
+          report(identifier, identifier.name);
         }
       }
     },

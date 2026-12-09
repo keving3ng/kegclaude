@@ -1,6 +1,12 @@
 {
+  "src/lib/reaches-into-app.ts": [
+    "keg/import-boundary"
+  ],
   "src/violations/bare-timer.ts": [
     "keg/no-bare-timers"
+  ],
+  "src/violations/barrel/index.ts": [
+    "keg/no-barrel-reexport"
   ],
   "src/violations/bitwise.ts": [
     "no-bitwise"
@@ -79,8 +85,14 @@
   "src/violations/param-reassign.ts": [
     "no-param-reassign"
   ],
+  "src/violations/relative-over-alias.ts": [
+    "keg/prefer-path-alias"
+  ],
   "src/violations/repeated-string.ts": [
     "keg/no-repeated-string"
+  ],
+  "src/violations/restricted-api.ts": [
+    "keg/restricted-api"
   ],
   "src/violations/self-import.ts": [
     "import-x/no-self-import"

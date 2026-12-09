@@ -255,6 +255,49 @@ class RatchetBypassTest(FixtureRepoCase):
                 self.assertEqual(checked.returncode, EXIT_CANNOT_RUN)
                 self.assertIn(expected.strip(), checked.stderr)
 
+    def test_rule_settings_with_a_wrong_shape_are_config_errors(self) -> None:
+        entry = {"id": "raw-docker", "match": "node:child_process", "only_in": [], "use_instead": "runCommand()"}
+        layer = {"name": "web", "files": "src/web/**", "may_import": []}
+        cases = {
+            "entry raw-docker needs a ticket id": {"restricted_apis": [entry]},
+            "entry raw-docker needs a ticket id ": {"restricted_apis": [{**entry, "ticket": "UTF-8"}]},
+            "needs id, match and use_instead": {"restricted_apis": [{"match": "fetch", "ticket": "TEST-1"}]},
+            "which are not layers": {"layers": [{**layer, "may_import": ["shared"]}]},
+            "needs a name of its own": {"layers": [layer, layer]},
+            "needs files": {"layers": [{"name": "web"}]},
+            "unassigned_files must be one of": {"unassigned_files": "warn"},
+            "timers must be an object": {"timers": {"allow": "src/**"}},
+        }
+        for expected, settings in cases.items():
+            with self.subTest(expected):
+                self.write("slop.config.json", json.dumps({**DEFAULT_CONFIG, **settings}))
+                checked = self.slop("check")
+                self.assertEqual(checked.returncode, EXIT_CANNOT_RUN)
+                self.assertIn(expected.strip(), checked.stderr)
+
+    def test_changed_rule_settings_fail_against_the_base(self) -> None:
+        layers = [{"name": "shared", "files": "src/shared/**"}, {"name": "web", "files": "src/web/**"}]
+        entry = {"id": "raw-docker", "match": "node:child_process", "only_in": [], "use_instead": "runCommand()",
+                 "ticket": "TEST-1"}
+        settings = {"timers": {"allow": []}, "layers": layers, "unassigned_files": "error", "restricted_apis": [entry]}
+        self.write("slop.config.json", json.dumps({**DEFAULT_CONFIG, **settings}))
+        self.init_baseline_on_main()
+        self.git("checkout", "-q", "-b", "work")
+        loosened = {
+            "timers": {"allow": ["src/**"]},
+            "layers": [layers[0], {**layers[1], "may_import": ["shared"]}],
+            "unassigned_files": "off",
+            "restricted_apis": [{**entry, "only_in": ["src/**"]}],
+            "ticket_prefixes": ["TEST", "UTF"],
+        }
+        for key, value in loosened.items():
+            with self.subTest(key):
+                self.write("slop.config.json", json.dumps({**DEFAULT_CONFIG, **settings, key: value}))
+                self.commit(f"loosen {key}")
+                checked = self.slop("check", "--base", "main")
+                self.assertEqual(checked.returncode, 1)
+                self.assertIn(f"{key} in slop.config.json changed", checked.stdout)
+
     def test_changed_lint_config_files_fail_against_the_base(self) -> None:
         self.write("ruff.toml", 'extend = "tools/slopkit/ruff.toml"\n')
         self.init_baseline_on_main()

@@ -1,6 +1,7 @@
 // SLOP001 keg/comment-ticket: a comment that admits a shortcut must carry a ticket id.
 
 import { kegSettings } from "./keg-settings.js";
+import { hasTicket } from "./ticket.js";
 
 // Upper-case tags count anywhere. In lower case "todo" and "hack" are ordinary words ("the todo list"),
 // so they only count when written as a tag: "todo:" or "todo(".
@@ -18,19 +19,6 @@ function findMarker(text) {
   }
   return null;
 }
-const NEVER_MATCHES = /(?!)/;
-const REGEXP_SPECIAL = /[.*+?^${}()|[\]\\]/g;
-
-function escapeForRegExp(text) {
-  return text.replace(REGEXP_SPECIAL, "\\$&");
-}
-
-function ticketPattern(prefixes) {
-  if (prefixes.length === 0) {
-    return NEVER_MATCHES;
-  }
-  return new RegExp(`\\b(${prefixes.map(escapeForRegExp).join("|")})-\\d+\\b`);
-}
 
 export const commentTicket = {
   meta: {
@@ -44,13 +32,12 @@ export const commentTicket = {
   },
   create(context) {
     const { ticketPrefixes } = kegSettings(context);
-    const ticket = ticketPattern(ticketPrefixes);
     const example = `${ticketPrefixes[0] ?? "PREFIX"}-123`;
     return {
       Program() {
         for (const comment of context.sourceCode.getAllComments()) {
           const marker = findMarker(comment.value);
-          if (marker !== null && !ticket.test(comment.value)) {
+          if (marker !== null && !hasTicket(comment.value, ticketPrefixes)) {
             context.report({ loc: comment.loc, messageId: "needsTicket", data: { marker, example } });
           }
         }

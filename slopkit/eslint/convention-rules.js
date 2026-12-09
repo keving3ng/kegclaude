@@ -91,6 +91,10 @@ const kegRules = {
   "keg/no-bare-timers": ERROR,
   "keg/no-swallowed-catch": ERROR,
   "keg/no-repeated-string": ERROR,
+  "keg/import-boundary": ERROR,
+  "keg/restricted-api": ERROR,
+  "keg/prefer-path-alias": ERROR,
+  "keg/no-barrel-reexport": ERROR,
 };
 
 export const conventionRules = {

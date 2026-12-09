@@ -19,6 +19,7 @@ from sloplib.baseline import (
 from sloplib.config import CONFIG_NAME, LintScope, RepoConfig
 from sloplib.gitread import BaseError, comparison_commit, file_at, renames_since
 from sloplib.lintfiles import lint_config_problems
+from sloplib.rulesettings import changed_settings
 
 
 def _allowed_at_base(base: Baseline, renames: dict[str, str], path: str, rule: str) -> int:
@@ -83,7 +84,9 @@ def base_problems(root: Path, ref: str, head: Baseline | None, head_config: Repo
     base_config = file_at(root, commit, CONFIG_NAME)
     if base_config is None:
         return []
-    problems = _config_problems(base_config, head_config) + lint_config_problems(root, commit)
+    head_text = (root / CONFIG_NAME).read_text(encoding="utf-8")
+    problems = _config_problems(base_config, head_config) + changed_settings(base_config, head_text, CONFIG_NAME)
+    problems += lint_config_problems(root, commit)
     return problems + _baseline_problems(root, commit, head)
 
 

@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sloplib import rulesettings
+
 CONFIG_NAME = "slop.config.json"
 DEFAULT_TSCONFIG = "tsconfig.json"
 BASELINE_KEY = "baseline"
@@ -102,13 +104,16 @@ def parse_config(text: str, root: Path) -> RepoConfig:
     py_paths = _language_paths(raw, "py", root)
     if ts_paths is None and py_paths is None:
         raise ConfigError(f"{CONFIG_NAME}: add a ts or py section, otherwise there is nothing to lint")
+    prefixes = _ticket_prefixes(raw)
+    for problem in rulesettings.setting_problems(raw, prefixes):
+        raise ConfigError(f"{CONFIG_NAME}: {problem}")
     ts_section = raw.get("ts") or {}
     tsconfig = str(ts_section.get("tsconfig", DEFAULT_TSCONFIG))
     if ts_paths is not None and (root / tsconfig).exists():
         _require_repo_path(root, tsconfig, "ts.tsconfig")
     return RepoConfig(
         root=root,
-        ticket_prefixes=_ticket_prefixes(raw),
+        ticket_prefixes=prefixes,
         ts_paths=ts_paths,
         py_paths=py_paths,
         tsconfig=tsconfig,

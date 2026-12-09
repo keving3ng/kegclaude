@@ -1,5 +1,19 @@
 {
   "ticket_prefixes": ["TEST"],
   "ts": { "paths": ["src"] },
-  "timers": { "allow": ["src/scheduler/**"], "use_instead": "retryLater() in src/scheduler/retry.ts" }
+  "timers": { "allow": ["src/scheduler/**"], "use_instead": "retryLater() in src/scheduler/retry.ts" },
+  "layers": [
+    { "name": "lib", "files": "src/lib/**", "may_import": [] },
+    { "name": "app", "files": "src/**", "may_import": ["lib"] }
+  ],
+  "unassigned_files": "error",
+  "restricted_apis": [
+    {
+      "id": "raw-child-process",
+      "match": "node:child_process",
+      "only_in": ["src/proc/**"],
+      "use_instead": "runCommand() in src/proc/run.ts",
+      "ticket": "TEST-2"
+    }
+  ]
 }

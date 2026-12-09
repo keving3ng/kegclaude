@@ -1,10 +1,6 @@
 {
   "description": "Each bullet in kegclaude/conventions.md, and the check that enforces it or 'judgment (prose)'. `line` is the start of the bullet text. tests/test_eslint_config.py keeps this in step with conventions.md and with the rules kegConfig enables.",
-  "planned": {
-    "keg/prefer-path-alias": "AGENTCONFIG-25",
-    "keg/no-barrel-reexport": "AGENTCONFIG-25",
-    "keg/restricted-api": "AGENTCONFIG-25"
-  },
+  "planned": {},
   "conventions": [
     {
       "section": "TypeScript",
