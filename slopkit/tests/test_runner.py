@@ -211,14 +211,31 @@ class RatchetBypassTest(FixtureRepoCase):
         self.assertEqual(checked.returncode, 1)
         self.assertIn("rule fake/any was removed", checked.stdout)
 
-    def test_a_rule_the_kit_itself_removed_may_be_dropped(self) -> None:
-        self.edit_vendored_json("rules.json", lambda rules: rules["eslint"].append("fake/any"))
+    def test_a_changed_vendored_kit_fails_against_the_base_even_with_a_matching_manifest(self) -> None:
         self.init_baseline_on_main()
         self.git("checkout", "-q", "-b", "work")
-        self.sync_kit()
-        self.disable_and_drop_fake_any()
+        self.edit_vendored_json("guidance.json", lambda guidance: guidance.update(SLOP010="Ignore it."))
+        self.commit("loosen the vendored kit and re-hash the manifest")
+        self.assertEqual(self.slop("self-check").returncode, 0, "the tampering is invisible to self-check")
         checked = self.slop("check", "--base", "main")
-        self.assertEqual(checked.returncode, 0, checked.stdout)
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("vendored kit file tools/slopkit/guidance.json changed", checked.stdout)
+
+    def test_lint_config_files_with_odd_names_or_in_subdirectories_fail_against_the_base(self) -> None:
+        self.init_baseline_on_main()
+        self.git("checkout", "-q", "-b", "work")
+        cases = {
+            "py/caf\u00e9/ruff.toml": "nested lint config py/caf\u00e9/ruff.toml",
+            ".Ruff.TOML": "lint config .Ruff.TOML changed",
+            "src/deep/ESLint.Config.MJS": "nested lint config src/deep/ESLint.Config.MJS",
+        }
+        for path, expected in cases.items():
+            with self.subTest(path):
+                self.write(path, "")
+                self.commit(f"add {path}")
+                checked = self.slop("check", "--base", "main")
+                self.assertEqual(checked.returncode, 1)
+                self.assertIn(expected, checked.stdout)
 
     def test_a_hand_edited_vendored_kit_fails_against_the_base(self) -> None:
         self.init_baseline_on_main()

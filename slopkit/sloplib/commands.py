@@ -61,7 +61,7 @@ def _print_disabled(rules: list[str]) -> None:
         print(f"rule {rule} is in {BASELINE_NAME} but is no longer enabled")
     if rules:
         print("DO INSTEAD: re-enable the rule in the lint config. Only when a kit upgrade removed it, run "
-              f"`{SLOP} baseline --drop-rule <rule>`. `check --base` refuses the drop while the kit still enables it.")
+              f"`{SLOP} baseline --drop-rule <rule>` in that kit upgrade change, which Kevin merges on its own.")
 
 
 def _print_unrecorded(rules: list[str]) -> None:

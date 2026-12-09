@@ -17,7 +17,7 @@ from pathlib import Path
 from sloplib import manifest
 
 KIT_DIR = Path(__file__).resolve().parent
-VENDORED_PATHS = ("slop.py", "sloplib", "versions.json", "guidance.json", "rules.json", "eslint")
+VENDORED_PATHS = ("slop.py", "sloplib", "versions.json", "guidance.json", "eslint")
 VENDORED_DESTINATION = Path("tools") / "slopkit"
 TEMPLATES_DIR = KIT_DIR / "templates"
 DEFAULT_REPOS_FILE = KIT_DIR / "repos.json"
