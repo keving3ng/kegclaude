@@ -1,0 +1,192 @@
+"""slop.py check, baseline, report and fix, run from a vendored copy against fake lint tools."""
+
+from __future__ import annotations
+
+import json
+import unittest
+
+from fixture_repo import DEFAULT_CONFIG, PINNED_RUFF, FixtureRepoCase
+
+NEW_ANY = "// VIOLATION fake/any\n"
+EXIT_CANNOT_RUN = 2
+
+
+class CheckTest(FixtureRepoCase):
+    def test_without_a_baseline_every_finding_fails_and_carries_guidance(self) -> None:
+        self.write("slop.config.json", json.dumps({**DEFAULT_CONFIG, "guidance": {"fake/any": "Type it properly."}}))
+        checked = self.slop("check")
+        self.assertEqual(checked.returncode, 1)
+        lines = checked.stdout.splitlines()
+        self.assertIn("src/a.ts:1 fake/any  fake fake/any", lines)
+        self.assertIn("py/a.py:1 F401  fake F401", lines)
+        finding_indexes = [index for index, line in enumerate(lines) if "  fake " in line]
+        self.assertEqual(len(finding_indexes), 3)
+        for index in finding_indexes:
+            self.assertTrue(lines[index + 1].startswith("  DO INSTEAD: "), lines[index + 1])
+        self.assertIn("  DO INSTEAD: Type it properly.", lines)
+
+    def test_baselined_findings_pass_and_a_new_one_in_the_same_file_fails(self) -> None:
+        self.init_baseline_on_main()
+        self.assertEqual(self.slop("check").returncode, 0)
+        self.write("src/a.ts", NEW_ANY * 3)
+        checked = self.slop("check")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("src/a.ts: fake/any found 3, baseline allows 2", checked.stdout)
+        self.assertIn("src/a.ts:3 fake/any", checked.stdout)
+
+    def test_a_new_file_has_zero_tolerance(self) -> None:
+        self.init_baseline_on_main()
+        self.write("src/new.ts", NEW_ANY)
+        checked = self.slop("check")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("src/new.ts:1 fake/any", checked.stdout)
+
+    def test_a_fixed_finding_fails_until_tighten_and_tighten_never_raises(self) -> None:
+        self.init_baseline_on_main()
+        self.write("src/a.ts", NEW_ANY)
+        self.write("py/a.py", "# VIOLATION F401\n# VIOLATION F401\n")
+        checked = self.slop("check")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("baseline --tighten", checked.stdout)
+        self.assertEqual(self.slop("baseline", "--tighten").returncode, 0)
+        self.assertEqual(self.baseline()["counts"], {"py/a.py": {"F401": 1}, "src/a.ts": {"fake/any": 1}})
+        self.write("py/a.py", "# VIOLATION F401\n")
+        self.assertEqual(self.slop("check").returncode, 0)
+
+    def test_tsconfig_without_strict_is_a_finding(self) -> None:
+        self.write("tsconfig.json", '{ // comment\n "compilerOptions": { "strict": false, }, }')
+        checked = self.slop("check")
+        self.assertIn("tsconfig.json:1 SLOP010  compilerOptions.strict is false", checked.stdout)
+
+    def test_strict_inherited_through_extends_passes(self) -> None:
+        self.write("tsconfig.base.json", '{ "compilerOptions": { "strict": true } }')
+        self.write("tsconfig.json", '{ "extends": "./tsconfig.base", "compilerOptions": { /* none */ } }')
+        self.assertNotIn("SLOP010", self.slop("check").stdout)
+
+
+class MissingToolTest(FixtureRepoCase):
+    def test_missing_eslint_is_an_error_with_the_install_command(self) -> None:
+        (self.repo / "node_modules/.bin/eslint").unlink()
+        checked = self.slop("check")
+        self.assertEqual(checked.returncode, EXIT_CANNOT_RUN)
+        self.assertIn("npm install --save-dev --save-exact eslint@", checked.stderr)
+
+    def test_missing_ruff_is_an_error_naming_the_pinned_version(self) -> None:
+        self.env["PATH"] = self.path_without("ruff", "uvx")
+        checked = self.slop("check")
+        self.assertEqual(checked.returncode, EXIT_CANNOT_RUN)
+        self.assertIn(f"pip install ruff=={PINNED_RUFF}", checked.stderr)
+
+
+class BaselineLifecycleTest(FixtureRepoCase):
+    def test_init_is_refused_when_a_baseline_exists(self) -> None:
+        self.init_baseline_on_main()
+        again = self.slop("baseline", "--init")
+        self.assertEqual(again.returncode, EXIT_CANNOT_RUN)
+        self.assertIn("already exists", again.stderr)
+
+    def test_an_emptied_baseline_is_deleted_and_any_later_baseline_is_refused(self) -> None:
+        self.init_baseline_on_main()
+        saved_baseline = (self.repo / "slop-baseline.json").read_text(encoding="utf-8")
+        self.write("src/a.ts", "export {};\n")
+        self.write("py/a.py", "")
+        self.assertEqual(self.slop("baseline", "--tighten").returncode, 0)
+        self.assertFalse((self.repo / "slop-baseline.json").exists())
+        self.assertEqual(self.slop("check").returncode, 0)
+        self.write("src/a.ts", NEW_ANY)
+        refused = self.slop("baseline", "--init")
+        self.assertEqual(refused.returncode, EXIT_CANNOT_RUN)
+        self.assertIn("retired", refused.stderr)
+        self.write("slop-baseline.json", saved_baseline)
+        checked = self.slop("check")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("no baseline is accepted", checked.stdout)
+
+    def test_a_newly_enabled_rule_must_be_recorded_and_add_rule_records_only_that_rule(self) -> None:
+        self.init_baseline_on_main()
+        self.write("fake-eslint-rules.json", json.dumps(["fake/any", "fake/bang", "fake/new"]))
+        self.write("src/a.ts", NEW_ANY * 3 + "// VIOLATION fake/new\n")
+        checked = self.slop("check")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("baseline --add-rule fake/new", checked.stdout)
+        self.assertEqual(self.slop("baseline", "--add-rule", "fake/new").returncode, 0)
+        self.assertEqual(self.baseline()["counts"]["src/a.ts"], {"fake/any": 2, "fake/new": 1})
+        self.assertIn("fake/new", self.baseline()["rules"])
+        self.commit("enable fake/new")
+        self.assertEqual(self.slop("check", "--base", "main").returncode, 1, "the third fake/any is still new")
+        already = self.slop("baseline", "--add-rule", "fake/any")
+        self.assertEqual(already.returncode, EXIT_CANNOT_RUN)
+
+    def test_report_totals_by_rule(self) -> None:
+        reported = self.slop("report", "--by-rule", "--json")
+        self.assertEqual(json.loads(reported.stdout), {"total": 3, "by_rule": {"fake/any": 2, "F401": 1}})
+
+    def test_fix_applies_autofixes_then_tightens(self) -> None:
+        self.write("src/a.ts", NEW_ANY + "// VIOLATION fake/any FIXABLE\n")
+        self.init_baseline_on_main()
+        fixed = self.slop("fix")
+        self.assertEqual(fixed.returncode, 0, fixed.stdout)
+        self.assertEqual(self.baseline()["counts"]["src/a.ts"], {"fake/any": 1})
+
+
+class LateBaselineTest(FixtureRepoCase):
+    def test_a_baseline_added_after_the_kit_was_adopted_fails_against_the_base(self) -> None:
+        self.git("checkout", "-q", "-b", "work")
+        self.assertEqual(self.slop("baseline", "--init").returncode, 0)
+        self.commit("late baseline")
+        checked = self.slop("check", "--base", "main")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("a new baseline is refused", checked.stdout)
+
+
+class BaseBranchTest(FixtureRepoCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.init_baseline_on_main()
+        self.git("checkout", "-q", "-b", "work")
+
+    def set_count(self, path: str, rule: str, count: int) -> None:
+        recorded = self.baseline()
+        recorded["counts"].setdefault(path, {})[rule] = count
+        self.write("slop-baseline.json", json.dumps(recorded))
+
+    def test_a_hand_raised_count_passes_plain_check_but_fails_against_the_base(self) -> None:
+        self.write("src/a.ts", NEW_ANY * 3)
+        self.set_count("src/a.ts", "fake/any", 3)
+        self.commit("raise by hand")
+        self.assertEqual(self.slop("check").returncode, 0)
+        checked = self.slop("check", "--base", "main")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("src/a.ts: fake/any is 3 in slop-baseline.json but 2 on the base branch", checked.stdout)
+
+    def test_a_hand_added_entry_for_an_enabled_rule_fails_against_the_base(self) -> None:
+        self.write("src/new.ts", "// VIOLATION fake/bang\n")
+        self.set_count("src/new.ts", "fake/bang", 1)
+        self.commit("new entry by hand")
+        self.assertEqual(self.slop("check", "--base", "main").returncode, 1)
+
+    def test_a_rename_with_the_same_totals_passes(self) -> None:
+        self.git("mv", "src/a.ts", "src/renamed.ts")
+        moved = self.slop("baseline", "--rename", "src/a.ts", "src/renamed.ts")
+        self.assertEqual(moved.returncode, 0, moved.stderr)
+        self.commit("rename")
+        checked = self.slop("check", "--base", "main")
+        self.assertEqual(checked.returncode, 0, checked.stdout)
+        self.assertEqual(self.baseline()["counts"]["src/renamed.ts"], {"fake/any": 2})
+
+    def test_dropping_a_rule_from_the_rules_list_fails(self) -> None:
+        recorded = self.baseline()
+        recorded["rules"].remove("fake/bang")
+        self.write("slop-baseline.json", json.dumps(recorded))
+        self.commit("drop rule")
+        checked = self.slop("check", "--base", "main")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("rule fake/bang was removed", checked.stdout)
+
+    def test_an_unknown_base_ref_is_an_error_not_a_pass(self) -> None:
+        checked = self.slop("check", "--base", "origin/nope")
+        self.assertEqual(checked.returncode, EXIT_CANNOT_RUN)
+
+
+if __name__ == "__main__":
+    unittest.main()

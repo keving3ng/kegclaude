@@ -1,0 +1,109 @@
+"""Read and validate the repo-owned slop.config.json."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+CONFIG_NAME = "slop.config.json"
+DEFAULT_TSCONFIG = "tsconfig.json"
+BASELINE_KEY = "baseline"
+BASELINE_RETIRED = "retired"
+PLACEHOLDER_PREFIX = "REPLACE"
+
+
+class ConfigError(Exception):
+    """slop.config.json is missing or wrong; the message says what to change."""
+
+
+@dataclass(frozen=True)
+class RepoConfig:
+    root: Path
+    ticket_prefixes: tuple[str, ...]
+    ts_paths: tuple[str, ...] | None
+    py_paths: tuple[str, ...] | None
+    tsconfig: str
+    guidance: dict[str, str]
+    baseline_retired: bool
+
+
+def _string_list(value: object, where: str) -> tuple[str, ...]:
+    if not isinstance(value, list) or not value or not all(isinstance(item, str) for item in value):
+        raise ConfigError(f"{CONFIG_NAME}: {where} must be a non-empty list of strings")
+    return tuple(value)
+
+
+def _language_paths(raw: dict[str, Any], language: str, root: Path) -> tuple[str, ...] | None:
+    section = raw.get(language)
+    if section is None:
+        return None
+    if not isinstance(section, dict):
+        raise ConfigError(f"{CONFIG_NAME}: {language} must be an object with a paths list")
+    paths = _string_list(section.get("paths"), f"{language}.paths")
+    for path in paths:
+        if not (root / path).exists():
+            raise ConfigError(f"{CONFIG_NAME}: {language}.paths names {path}, which does not exist")
+    return paths
+
+
+def _ticket_prefixes(raw: dict[str, Any]) -> tuple[str, ...]:
+    prefixes = _string_list(raw.get("ticket_prefixes"), "ticket_prefixes")
+    if PLACEHOLDER_PREFIX in prefixes:
+        raise ConfigError(f"{CONFIG_NAME}: replace the {PLACEHOLDER_PREFIX} placeholder in ticket_prefixes")
+    return prefixes
+
+
+def _guidance(raw: dict[str, Any]) -> dict[str, str]:
+    guidance = raw.get("guidance", {})
+    if not isinstance(guidance, dict):
+        raise ConfigError(f"{CONFIG_NAME}: guidance must be an object of rule id to text")
+    return {str(rule): str(text) for rule, text in guidance.items()}
+
+
+def parse_config(text: str, root: Path) -> RepoConfig:
+    try:
+        raw = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise ConfigError(f"{CONFIG_NAME} is not valid JSON: {error}") from error
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{CONFIG_NAME} must be a JSON object")
+    ts_paths = _language_paths(raw, "ts", root)
+    py_paths = _language_paths(raw, "py", root)
+    if ts_paths is None and py_paths is None:
+        raise ConfigError(f"{CONFIG_NAME}: add a ts or py section, otherwise there is nothing to lint")
+    ts_section = raw.get("ts") or {}
+    return RepoConfig(
+        root=root,
+        ticket_prefixes=_ticket_prefixes(raw),
+        ts_paths=ts_paths,
+        py_paths=py_paths,
+        tsconfig=str(ts_section.get("tsconfig", DEFAULT_TSCONFIG)),
+        guidance=_guidance(raw),
+        baseline_retired=raw.get(BASELINE_KEY) == BASELINE_RETIRED,
+    )
+
+
+def load_config(root: Path) -> RepoConfig:
+    path = root / CONFIG_NAME
+    if not path.is_file():
+        raise ConfigError(f"{path} not found. Run slop.py from the repo root of a repo that has adopted the kit.")
+    return parse_config(path.read_text(encoding="utf-8"), root)
+
+
+def is_retired_text(text: str) -> bool:
+    """Whether a slop.config.json text (for example from another commit) has the retired marker."""
+    try:
+        raw = json.loads(text)
+    except json.JSONDecodeError:
+        return False
+    return isinstance(raw, dict) and raw.get(BASELINE_KEY) == BASELINE_RETIRED
+
+
+def mark_baseline_retired(root: Path) -> None:
+    """Record in slop.config.json that the baseline reached zero, so no later baseline is accepted."""
+    path = root / CONFIG_NAME
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw[BASELINE_KEY] = BASELINE_RETIRED
+    path.write_text(json.dumps(raw, indent=2) + "\n", encoding="utf-8")

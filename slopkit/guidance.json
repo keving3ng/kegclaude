@@ -1,0 +1,6 @@
+{
+  "SLOP010": "Set \"strict\": true under compilerOptions in tsconfig.json and fix the type errors it reveals. Do not turn individual strict flags off.",
+  "eslint/parse-error": "The file does not parse. Fix the syntax error first; every other check on this file is skipped until it parses.",
+  "eslint/unused-disable-directive": "Delete this eslint-disable comment. Nothing it names is reported here any more.",
+  "ruff/invalid-syntax": "The file does not parse. Fix the syntax error first; every other check on this file is skipped until it parses."
+}

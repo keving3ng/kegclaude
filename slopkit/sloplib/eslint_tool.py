@@ -1,0 +1,70 @@
+"""ESLint adapter: findings, the list of enabled rules, and autofix."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from sloplib.findings import Finding, relative_path
+from sloplib.toolrun import ToolError, run_for_json, run_tool
+
+NAME = "eslint"
+NPM_PACKAGES = ("eslint", "typescript-eslint", "eslint-plugin-import-x", "eslint-import-resolver-typescript")
+PARSE_ERROR_RULE = "eslint/parse-error"
+UNUSED_DISABLE_RULE = "eslint/unused-disable-directive"
+RUNNER_RULES = (PARSE_ERROR_RULE, UNUSED_DISABLE_RULE)
+PROBE_FILE_NAME = "__slop_probe__.ts"
+SEVERITY_OFF = (0, "off")
+
+
+def install_command(versions: dict[str, Any]) -> str:
+    pinned = [f"{package}@{versions['tools'][package]}" for package in NPM_PACKAGES]
+    return "npm install --save-dev --save-exact " + " ".join(pinned)
+
+
+def binary(root: Path, versions: dict[str, Any]) -> str:
+    path = root / "node_modules" / ".bin" / "eslint"
+    if not path.is_file():
+        raise ToolError(f"eslint is not installed in {root}. Run `npm ci`, or add it: {install_command(versions)}")
+    return str(path)
+
+
+def _rule_id(message: dict[str, Any]) -> str:
+    if message.get("ruleId"):
+        return str(message["ruleId"])
+    return PARSE_ERROR_RULE if message.get("fatal") else UNUSED_DISABLE_RULE
+
+
+def _file_findings(root: Path, result: dict[str, Any]) -> list[Finding]:
+    path = relative_path(root, str(result["filePath"]))
+    return [
+        Finding(path, int(message.get("line") or 1), _rule_id(message), str(message["message"]))
+        for message in result.get("messages", [])
+    ]
+
+
+def lint(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) -> list[Finding]:
+    results = run_for_json([binary(root, versions), "--format", "json", *paths], root, NAME)
+    if not isinstance(results, list):
+        raise ToolError("eslint printed JSON that is not a list of file results")
+    return [finding for result in results for finding in _file_findings(root, result)]
+
+
+def _is_enabled(setting: object) -> bool:
+    severity = setting[0] if isinstance(setting, list) and setting else setting
+    return severity not in SEVERITY_OFF
+
+
+def enabled_rules(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) -> set[str]:
+    """Rules switched on for a .ts file directly under each configured path, plus the runner's own ids."""
+    enabled = set(RUNNER_RULES)
+    for path in paths:
+        probe = str(Path(path) / PROBE_FILE_NAME)
+        printed = run_for_json([binary(root, versions), "--print-config", probe], root, NAME)
+        rules = printed.get("rules", {}) if isinstance(printed, dict) else {}
+        enabled.update(rule for rule, setting in rules.items() if _is_enabled(setting))
+    return enabled
+
+
+def autofix(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) -> None:
+    run_tool([binary(root, versions), "--fix", *paths], root, NAME)
