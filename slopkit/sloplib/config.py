@@ -92,6 +92,39 @@ def load_config(root: Path) -> RepoConfig:
     return parse_config(path.read_text(encoding="utf-8"), root)
 
 
+LANGUAGES = ("ts", "py")
+
+
+@dataclass(frozen=True)
+class LintScope:
+    """What a slop.config.json puts under lint: the paths per language and the tsconfig that is checked."""
+
+    paths: dict[str, tuple[str, ...]]
+    tsconfig: str | None
+
+
+def scope_of(config: RepoConfig) -> LintScope:
+    paths = {"ts": config.ts_paths, "py": config.py_paths}
+    present = {language: found for language, found in paths.items() if found is not None}
+    return LintScope(present, config.tsconfig if config.ts_paths is not None else None)
+
+
+def scope_of_text(text: str) -> LintScope | None:
+    """The scope of a slop.config.json from another commit; None when that text is unreadable."""
+    try:
+        raw = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(raw, dict):
+        return None
+    sections = {language: raw[language] for language in LANGUAGES if isinstance(raw.get(language), dict)}
+    paths = {}
+    for language, section in sections.items():
+        paths[language] = tuple(str(path) for path in section.get("paths") or ())
+    tsconfig = str(sections["ts"].get("tsconfig", DEFAULT_TSCONFIG)) if "ts" in sections else None
+    return LintScope(paths, tsconfig)
+
+
 def is_retired_text(text: str) -> bool:
     """Whether a slop.config.json text (for example from another commit) has the retired marker."""
     try:

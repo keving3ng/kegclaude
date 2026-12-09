@@ -15,6 +15,8 @@ UNUSED_DISABLE_RULE = "eslint/unused-disable-directive"
 RUNNER_RULES = (PARSE_ERROR_RULE, UNUSED_DISABLE_RULE)
 PROBE_FILE_NAME = "__slop_probe__.ts"
 SEVERITY_OFF = (0, "off")
+# eslint-disable comments must not hide a finding from the ratchet: legacy findings live in the baseline instead.
+LINT_FLAGS = ("--format", "json", "--no-inline-config")
 
 
 def install_command(versions: dict[str, Any]) -> str:
@@ -44,7 +46,7 @@ def _file_findings(root: Path, result: dict[str, Any]) -> list[Finding]:
 
 
 def lint(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) -> list[Finding]:
-    results = run_for_json([binary(root, versions), "--format", "json", *paths], root, NAME)
+    results = run_for_json([binary(root, versions), *LINT_FLAGS, *paths], root, NAME)
     if not isinstance(results, list):
         raise ToolError("eslint printed JSON that is not a list of file results")
     return [finding for result in results for finding in _file_findings(root, result)]

@@ -118,3 +118,8 @@ def counts_after_rename(allowed: Counts, current: Counts, old_path: str, new_pat
         del pairs[(old_path, rule)]
         pairs[(new_path, rule)] = min(count, count_at(current, new_path, rule))
     return from_pairs(pairs)
+
+
+def counts_without_rule(allowed: Counts, rule: str) -> Counts:
+    pairs = {(path, other): count_at(allowed, path, other) for path, other in keys_of(allowed) if other != rule}
+    return from_pairs(pairs)

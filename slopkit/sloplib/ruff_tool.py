@@ -15,6 +15,8 @@ SYNTAX_ERROR_RULE = "ruff/invalid-syntax"
 RUNNER_RULES = (SYNTAX_ERROR_RULE,)
 RUFF_SYNTAX_CODES = (None, "", "invalid-syntax")
 ENABLED_BLOCK = re.compile(r"^linter\.rules\.enabled = \[\n(.*?)^\]", re.MULTILINE | re.DOTALL)
+# noqa comments must not hide a finding from the ratchet: legacy findings live in the baseline instead.
+LINT_FLAGS = ("check", "--output-format", "json", "--ignore-noqa")
 RULE_CODE = re.compile(r"\(([A-Z]+[0-9]+)\),?\s*$", re.MULTILINE)
 
 
@@ -48,7 +50,7 @@ def _finding(root: Path, item: dict[str, Any]) -> Finding:
 
 
 def lint(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) -> list[Finding]:
-    results = run_for_json([*command(versions), "check", "--output-format", "json", *paths], root, NAME)
+    results = run_for_json([*command(versions), *LINT_FLAGS, *paths], root, NAME)
     if not isinstance(results, list):
         raise ToolError("ruff printed JSON that is not a list of findings")
     return [_finding(root, item) for item in results]

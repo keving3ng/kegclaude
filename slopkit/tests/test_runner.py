@@ -139,6 +139,75 @@ class LateBaselineTest(FixtureRepoCase):
         self.assertIn("a new baseline is refused", checked.stdout)
 
 
+class RatchetBypassTest(FixtureRepoCase):
+    """Regressions for the 2026-12-09 security review: four ways findings could slip past the ratchet."""
+
+    def test_inline_suppressions_do_not_hide_findings(self) -> None:
+        self.init_baseline_on_main()
+        self.write("src/hidden.ts", "// VIOLATION fake/any eslint-disable-line\n")
+        self.write("py/hidden.py", "# VIOLATION F401  # noqa\n")
+        checked = self.slop("check")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("src/hidden.ts:1 fake/any", checked.stdout)
+        self.assertIn("py/hidden.py:1 F401", checked.stdout)
+
+    def test_disabling_a_baselined_rule_fails_until_it_is_dropped_and_the_drop_fails_against_the_base(self) -> None:
+        self.init_baseline_on_main()
+        self.git("checkout", "-q", "-b", "work")
+        still_enabled = self.slop("baseline", "--drop-rule", "fake/any")
+        self.assertEqual(still_enabled.returncode, EXIT_CANNOT_RUN)
+        self.write("fake-eslint-rules.json", json.dumps(["fake/bang"]))
+        checked = self.slop("check")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("rule fake/any is in slop-baseline.json but is no longer enabled", checked.stdout)
+        self.assertEqual(self.slop("baseline", "--drop-rule", "fake/any").returncode, 0)
+        self.assertNotIn("src/a.ts", self.baseline()["counts"])
+        self.commit("disable and drop a rule")
+        self.assertEqual(self.slop("check").returncode, 0)
+        against_base = self.slop("check", "--base", "main")
+        self.assertEqual(against_base.returncode, 1)
+        self.assertIn("rule fake/any was removed", against_base.stdout)
+
+    def test_narrowing_the_lint_scope_fails_against_the_base(self) -> None:
+        self.init_baseline_on_main()
+        self.git("checkout", "-q", "-b", "work")
+        self.write("src/sub/b.ts", "export {};\n")
+        self.write("tsconfig.other.json", '{ "compilerOptions": { "strict": true } }')
+        narrowed = {
+            "py section removed": {"ticket_prefixes": ["TEST"], "ts": {"paths": ["src"]}},
+            "src is no longer linted": {**DEFAULT_CONFIG, "ts": {"paths": ["src/sub"]}},
+            "tsconfig changed": {**DEFAULT_CONFIG, "ts": {"paths": ["src"], "tsconfig": "tsconfig.other.json"}},
+        }
+        for expected, config in narrowed.items():
+            with self.subTest(expected):
+                self.write("slop.config.json", json.dumps(config))
+                self.commit(expected)
+                checked = self.slop("check", "--base", "main")
+                self.assertEqual(checked.returncode, 1)
+                self.assertIn(expected, checked.stdout)
+
+    def test_widening_the_lint_scope_is_allowed_against_the_base(self) -> None:
+        self.init_baseline_on_main()
+        self.git("checkout", "-q", "-b", "work")
+        self.write("more/c.ts", "export {};\n")
+        self.write("slop.config.json", json.dumps({**DEFAULT_CONFIG, "ts": {"paths": ["src", "more"]}}))
+        self.commit("lint one more directory")
+        checked = self.slop("check", "--base", "main")
+        self.assertEqual(checked.returncode, 0, checked.stdout)
+
+    def test_a_strict_family_flag_switched_off_is_a_finding_even_through_extends(self) -> None:
+        self.write("tsconfig.base.json", '{ "compilerOptions": { "strict": true, "noImplicitAny": false } }')
+        cases = {
+            "strictNullChecks": '{ "compilerOptions": { "strict": true, "strictNullChecks": false } }',
+            "noImplicitAny": '{ "extends": "./tsconfig.base.json" }',
+        }
+        for flag, tsconfig_text in cases.items():
+            with self.subTest(flag):
+                self.write("tsconfig.json", tsconfig_text)
+                checked = self.slop("check")
+                self.assertIn(f"tsconfig.json:1 SLOP010  compilerOptions.{flag} is false", checked.stdout)
+
+
 class BaseBranchTest(FixtureRepoCase):
     def setUp(self) -> None:
         super().setUp()

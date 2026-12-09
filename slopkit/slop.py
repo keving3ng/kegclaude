@@ -58,6 +58,8 @@ def run_baseline(args: argparse.Namespace) -> int:
         return commands.run_baseline_init(repo_context())
     if args.tighten:
         return commands.run_baseline_tighten(repo_context())
+    if args.drop_rule:
+        return commands.run_baseline_drop_rule(repo_context(), args.drop_rule)
     if args.rename:
         return commands.run_baseline_rename(repo_context(), args.rename[0], args.rename[1])
     return commands.run_baseline_add_rules(repo_context(), args.add_rule)
@@ -77,6 +79,7 @@ def add_baseline_parser(subparsers: argparse._SubParsersAction[argparse.Argument
     action.add_argument("--init", action="store_true", help="record current findings; only when no baseline exists")
     action.add_argument("--tighten", action="store_true", help="lower counts to the current findings; never raises")
     action.add_argument("--add-rule", action="append", metavar="RULE", help="record counts for a newly enabled rule")
+    action.add_argument("--drop-rule", metavar="RULE", help="forget a rule that a kit upgrade removed")
     action.add_argument("--rename", nargs=2, metavar=("OLD", "NEW"), help="move a renamed file's entries; never raises")
     baseline.set_defaults(handler=run_baseline)
 

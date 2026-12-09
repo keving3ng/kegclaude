@@ -40,8 +40,9 @@ for path in paths:
             file.write_text("\\n".join(lines) + "\\n")
         messages = []
         for number, line in enumerate(lines, start=1):
-            if "VIOLATION " in line:
-                rule = line.split("VIOLATION ")[1].split()[0]
+            suppressed = "eslint-disable-line" in line and "--no-inline-config" not in args
+            rule = line.split("VIOLATION ")[1].split()[0] if "VIOLATION " in line else None
+            if rule in enabled and not suppressed:
                 messages.append({{"ruleId": rule, "line": number, "message": "fake " + rule, "severity": 2}})
         results.append({{"filePath": str(file.resolve()), "messages": messages}})
 print(json.dumps(results))
@@ -62,7 +63,8 @@ findings = []
 for path in paths:
     for file in sorted(pathlib.Path(path).rglob("*.py")):
         for number, line in enumerate(file.read_text().splitlines(), start=1):
-            if "VIOLATION " in line:
+            suppressed = "# noqa" in line and "--ignore-noqa" not in args
+            if "VIOLATION " in line and not suppressed:
                 code = line.split("VIOLATION ")[1].split()[0]
                 findings.append({{"code": code, "filename": str(file.resolve()),
                                  "location": {{"row": number, "column": 1}}, "message": "fake " + code}})

@@ -12,6 +12,7 @@ from sloplib.baseline import (
     Mismatch,
     counts_after_rename,
     counts_with_rule,
+    counts_without_rule,
     delete_baseline,
     mismatches,
     read_baseline,
@@ -54,10 +55,12 @@ def _print_lowered(lowered: list[Mismatch]) -> None:
               "so the fixed findings cannot come back.")
 
 
-def _unrecorded_rules(context: Context, baseline: Baseline | None) -> list[str]:
-    if baseline is None:
-        return []
-    return sorted(enabled_rules(context) - set(baseline.rules))
+def _print_disabled(rules: list[str]) -> None:
+    for rule in rules:
+        print(f"rule {rule} is in {BASELINE_NAME} but is no longer enabled")
+    if rules:
+        print("DO INSTEAD: re-enable the rule in the lint config. Only when a kit upgrade removed it, run "
+              f"`{SLOP} baseline --drop-rule <rule>`; without a kit upgrade `check --base` refuses the drop.")
 
 
 def _print_unrecorded(rules: list[str]) -> None:
@@ -71,15 +74,15 @@ def _print_unrecorded(rules: list[str]) -> None:
 def _base_problems(context: Context, base_ref: str | None, baseline: Baseline | None) -> list[str]:
     if base_ref is None:
         return []
-    return basecheck.base_problems(context.root, base_ref, baseline, context.config.baseline_retired)
+    return basecheck.base_problems(context.root, base_ref, baseline, context.config, context.kit_version)
 
 
 def _print_base_problems(problems: list[str], base_ref: str | None) -> None:
     for problem in problems:
-        print(f"baseline is looser than {base_ref}: {problem}")
+        print(f"looser than {base_ref}: {problem}")
     if problems:
-        print(f"DO INSTEAD: restore {BASELINE_NAME} from {base_ref} and fix the code. The baseline only shrinks; "
-              f"only `{SLOP} baseline --tighten` and `--add-rule` may change it.")
+        print(f"DO INSTEAD: restore {BASELINE_NAME} and {CONFIG_NAME} from {base_ref} and fix the code. The baseline "
+              "only shrinks and the linted paths only grow; this check has no override.")
 
 
 def run_check(context: Context, base_ref: str | None) -> int:
@@ -95,11 +98,14 @@ def run_check(context: Context, base_ref: str | None) -> int:
     for mismatch in raised:
         _print_raised(mismatch, findings, context.guidance)
     _print_lowered(lowered)
-    unrecorded = _unrecorded_rules(context, baseline)
+    enabled = enabled_rules(context) if baseline else set()
+    recorded = set(baseline.rules) if baseline else set()
+    unrecorded, disabled = sorted(enabled - recorded), sorted(recorded - enabled)
     _print_unrecorded(unrecorded)
+    _print_disabled(disabled)
     base_problems = _base_problems(context, base_ref, baseline)
     _print_base_problems(base_problems, base_ref)
-    failed = bool(raised or lowered or unrecorded or base_problems)
+    failed = bool(raised or lowered or unrecorded or disabled or base_problems)
     verdict = "FAIL" if failed else "PASS"
     print(f"slop check: {verdict}, kit {context.kit_version}, {len(findings)} finding(s), "
           f"baseline allows {total(allowed)}, {len(raised)} over, {len(lowered)} under")
@@ -154,6 +160,19 @@ def run_baseline_add_rules(context: Context, rules: list[str]) -> int:
     write_baseline(context.root, Baseline(context.kit_version, (*baseline.rules, *rules), counts))
     print(f"baseline {total(baseline.counts)} -> {total(counts)} after adding {', '.join(rules)}.")
     print(f"Commit {BASELINE_NAME}, and file a cleanup ticket for the new entries.")
+    return EXIT_OK
+
+
+def run_baseline_drop_rule(context: Context, rule: str) -> int:
+    baseline = read_baseline(context.root)
+    if baseline is None or rule not in baseline.rules:
+        raise BaselineError(f"{rule} is not in the rules list of {BASELINE_NAME}; there is nothing to drop.")
+    if rule in enabled_rules(context):
+        raise BaselineError(f"{rule} is still enabled. Its entries only go away by fixing the code (--tighten).")
+    counts = counts_without_rule(baseline.counts, rule)
+    rules = tuple(other for other in baseline.rules if other != rule)
+    write_baseline(context.root, Baseline(context.kit_version, rules, counts))
+    print(f"dropped {rule}: baseline {total(baseline.counts)} -> {total(counts)}. Commit {BASELINE_NAME}.")
     return EXIT_OK
 
 

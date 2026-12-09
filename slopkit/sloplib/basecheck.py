@@ -5,12 +5,15 @@ This catches hand edits. Without it an agent could raise a count instead of fixi
 
 from __future__ import annotations
 
+import json
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from sloplib import config as config_module
 from sloplib.baseline import BASELINE_NAME, Baseline, BaselineError, count_at, keys_of, parse_baseline
+from sloplib.config import CONFIG_NAME, LintScope, RepoConfig
 
+VENDORED_VERSIONS = "tools/slopkit/versions.json"
 RENAME_STATUS_PREFIX = "R"
 RENAME_FIELD_COUNT = 3
 
@@ -66,27 +69,78 @@ def raised_entries(base: Baseline, head: Baseline, renames: dict[str, str]) -> l
 
 def dropped_rules(base: Baseline, head: Baseline) -> list[str]:
     missing = sorted(set(base.rules) - set(head.rules))
-    return [f"rule {rule} was removed from the rules list in {BASELINE_NAME}" for rule in missing]
+    return [
+        f"rule {rule} was removed from the rules list in {BASELINE_NAME} without a kit upgrade"
+        for rule in missing
+    ]
 
 
-def base_problems(root: Path, ref: str, head: Baseline | None, head_retired: bool) -> list[str]:
-    """Reasons the working tree's baseline is looser than the base branch's. Empty means fine."""
+def _is_covered(path: str, by_paths: tuple[str, ...]) -> bool:
+    """Whether a lint path is still linted: one of by_paths is the same directory or a parent of it."""
+    target = PurePosixPath(path)
+    return any(PurePosixPath(candidate) in (target, *target.parents) for candidate in by_paths)
+
+
+def _language_scope_problems(language: str, base: LintScope, head: LintScope) -> list[str]:
+    if language not in head.paths:
+        return [f"{language} section removed from {CONFIG_NAME}, so {language} files are no longer linted"]
+    uncovered = [path for path in base.paths[language] if not _is_covered(path, head.paths[language])]
+    return [f"{path} is no longer linted ({language}.paths in {CONFIG_NAME} was narrowed)" for path in uncovered]
+
+
+def scope_problems(base: LintScope, head: LintScope) -> list[str]:
+    """Ways the head config lints less than the base config did. Linting more is always allowed."""
+    problems = []
+    for language in base.paths:
+        problems.extend(_language_scope_problems(language, base, head))
+    if base.tsconfig is not None and head.tsconfig is not None and base.tsconfig != head.tsconfig:
+        problems.append(f"ts.tsconfig changed from {base.tsconfig} to {head.tsconfig}, which moves the strict check")
+    return problems
+
+
+def _config_problems(base_config: str, head_config: RepoConfig) -> list[str]:
+    problems = []
+    if config_module.is_retired_text(base_config) and not head_config.baseline_retired:
+        problems.append(f'the "baseline": "retired" marker was removed from {CONFIG_NAME}')
+    base_scope = config_module.scope_of_text(base_config)
+    if base_scope is not None:
+        problems.extend(scope_problems(base_scope, config_module.scope_of(head_config)))
+    return problems
+
+
+def _kit_upgraded(root: Path, commit: str, head_kit_version: str) -> bool:
+    """Whether the vendored kit changed version since the base commit; only then may a rule leave the baseline."""
+    base_versions = file_at(root, commit, VENDORED_VERSIONS)
+    if base_versions is None:
+        return False
+    try:
+        return str(json.loads(base_versions).get("kit_version")) != head_kit_version
+    except (json.JSONDecodeError, AttributeError):
+        return False
+
+
+def base_problems(root: Path, ref: str, head: Baseline | None, head_config: RepoConfig, kit_version: str) -> list[str]:
+    """Reasons the working tree's baseline or lint scope is looser than the base branch's. Empty means fine."""
     commit = comparison_commit(root, ref)
-    base_config = file_at(root, commit, config_module.CONFIG_NAME)
+    base_config = file_at(root, commit, CONFIG_NAME)
     if base_config is None:
         return []
-    if config_module.is_retired_text(base_config) and not head_retired:
-        return [f'the "baseline": "retired" marker was removed from {config_module.CONFIG_NAME}']
+    problems = _config_problems(base_config, head_config)
+    return problems + _baseline_problems(root, commit, head, kit_version)
+
+
+def _baseline_problems(root: Path, commit: str, head: Baseline | None, kit_version: str) -> list[str]:
     base_text = file_at(root, commit, BASELINE_NAME)
     if head is None:
         return []
     if base_text is None:
         return [
-            f"the base branch has {config_module.CONFIG_NAME} but no {BASELINE_NAME}, so a new baseline is refused "
+            f"the base branch has {CONFIG_NAME} but no {BASELINE_NAME}, so a new baseline is refused "
             "(when adopting the kit, the config and the baseline land in the same change)"
         ]
     try:
         base = parse_baseline(base_text)
     except BaselineError as error:
         raise BaseError(f"baseline on the base branch is unreadable: {error}") from error
-    return dropped_rules(base, head) + raised_entries(base, head, renames_since(root, commit))
+    dropped = [] if _kit_upgraded(root, commit, kit_version) else dropped_rules(base, head)
+    return dropped + raised_entries(base, head, renames_since(root, commit))

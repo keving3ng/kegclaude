@@ -1,4 +1,7 @@
-"""SLOP010: the repo's tsconfig must have strict mode on, directly or through `extends`."""
+"""SLOP010: the repo's tsconfig must have strict mode on, with no strict-family flag switched back off.
+
+Each option is resolved the way tsc does: the nearest config in the `extends` chain that sets it wins.
+"""
 
 from __future__ import annotations
 
@@ -13,6 +16,17 @@ RULE = "SLOP010"
 RUNNER_RULES = (RULE,)
 TRAILING_COMMA = re.compile(r",(\s*[}\]])")
 MAX_EXTENDS_DEPTH = 10
+STRICT = "strict"
+STRICT_FAMILY = (
+    "strictNullChecks",
+    "noImplicitAny",
+    "strictFunctionTypes",
+    "strictBindCallApply",
+    "strictPropertyInitialization",
+    "noImplicitThis",
+    "alwaysStrict",
+    "useUnknownInCatchVariables",
+)
 
 
 def _string_end(text: str, start: int) -> int:
@@ -74,27 +88,37 @@ def _extends_list(config: dict[str, Any]) -> list[str]:
     return [spec for spec in specs if isinstance(spec, str)]
 
 
-def strict_setting(path: Path, root: Path, depth: int = 0) -> bool | None:
-    """The effective compilerOptions.strict, or None when no readable config sets it."""
+def option_setting(path: Path, root: Path, option: str, depth: int = 0) -> bool | None:
+    """The effective boolean compilerOptions value, or None when no readable config sets it."""
     config = _read(path)
     if config is None or depth > MAX_EXTENDS_DEPTH:
         return None
-    own = (config.get("compilerOptions") or {}).get("strict")
+    own = (config.get("compilerOptions") or {}).get(option)
     if isinstance(own, bool):
         return own
     for spec in reversed(_extends_list(config)):
-        inherited = strict_setting(_extended_path(spec, path, root), root, depth + 1)
+        inherited = option_setting(_extended_path(spec, path, root), root, option, depth + 1)
         if inherited is not None:
             return inherited
     return None
+
+
+def _strict_message(setting: bool | None) -> str | None:
+    if setting is True:
+        return None
+    state = "is false" if setting is False else "is not set in this file or a readable config it extends"
+    return f"compilerOptions.strict {state}"
+
+
+def _family_messages(path: Path, root: Path) -> list[str]:
+    switched_off = [flag for flag in STRICT_FAMILY if option_setting(path, root, flag) is False]
+    return [f"compilerOptions.{flag} is false, which switches part of strict mode off" for flag in switched_off]
 
 
 def strict_findings(root: Path, tsconfig_name: str) -> list[Finding]:
     path = root / tsconfig_name
     if not path.is_file():
         return [Finding(tsconfig_name, 1, RULE, f"{tsconfig_name} not found, so strict mode cannot be confirmed")]
-    setting = strict_setting(path, root)
-    if setting is True:
-        return []
-    state = "is false" if setting is False else "is not set in this file or a readable config it extends"
-    return [Finding(tsconfig_name, 1, RULE, f"compilerOptions.strict {state}")]
+    strict_message = _strict_message(option_setting(path, root, STRICT))
+    messages = ([strict_message] if strict_message else []) + _family_messages(path, root)
+    return [Finding(tsconfig_name, 1, RULE, message) for message in messages]
