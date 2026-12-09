@@ -1,0 +1,4 @@
+{
+  "ticket_prefixes": ["TEST"],
+  "ts": { "paths": ["src"] }
+}

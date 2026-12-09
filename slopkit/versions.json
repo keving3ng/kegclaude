@@ -1,5 +1,5 @@
 {
-  "kit_version": "0.2.0",
+  "kit_version": "0.3.0",
   "python_min": "3.11",
   "tools": {
     "eslint": "10.16.0",

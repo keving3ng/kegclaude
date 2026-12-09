@@ -1,0 +1,101 @@
+// The rule settings behind conventions.md. Every rule is an error: legacy code is
+// handled by the ratchet baseline in slop.py, never by lowering a severity here.
+// slopkit/conventions-map.json says which convention each rule enforces.
+
+const ERROR = "error";
+
+const MAX_FUNCTION_LINES = 60;
+const MAX_FILE_LINES = 400;
+const MAX_COMPLEXITY = 10;
+const MAX_PARAMS = 4;
+const MAX_DEPTH = 2;
+const MAX_NESTED_CALLBACKS = 2;
+const MAX_NESTED_CALLBACKS_IN_TESTS = 4;
+const ALLOWED_NUMBERS = [-1, 0, 1, 2];
+const VAGUE_NAMES = ["data", "info", "tmp", "obj", "handle", "check", "process", "fetchData"];
+const COUNTED_LINES = { skipBlankLines: true, skipComments: true };
+const REACT_BASE_CLASS = "/^(Component|PureComponent)$/";
+const CLASS_COMPONENT_MESSAGE = "Class components are not allowed. Write a function component and use hooks for state.";
+
+const typeSafetyRules = {
+  "@typescript-eslint/no-explicit-any": ERROR,
+  "@typescript-eslint/no-unsafe-assignment": ERROR,
+  "@typescript-eslint/no-unsafe-call": ERROR,
+  "@typescript-eslint/no-unsafe-member-access": ERROR,
+  "@typescript-eslint/no-unsafe-return": ERROR,
+  "@typescript-eslint/no-unsafe-argument": ERROR,
+  "@typescript-eslint/consistent-type-definitions": [ERROR, "interface"],
+  "@typescript-eslint/no-non-null-assertion": ERROR,
+  "@typescript-eslint/explicit-module-boundary-types": ERROR,
+  "@typescript-eslint/ban-ts-comment": [
+    ERROR,
+    { "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true, "ts-check": false },
+  ],
+};
+
+const importRules = {
+  "import-x/order": [
+    ERROR,
+    { groups: [["builtin", "external"], "internal", ["parent", "sibling", "index"]] },
+  ],
+  "import-x/no-self-import": ERROR,
+  "import-x/no-cycle": ERROR,
+};
+
+const sizeAndShapeRules = {
+  "max-lines-per-function": [ERROR, { max: MAX_FUNCTION_LINES, ...COUNTED_LINES }],
+  "max-lines": [ERROR, { max: MAX_FILE_LINES, ...COUNTED_LINES }],
+  complexity: [ERROR, MAX_COMPLEXITY],
+  "max-params": [ERROR, MAX_PARAMS],
+  "max-depth": [ERROR, MAX_DEPTH],
+  "max-nested-callbacks": [ERROR, MAX_NESTED_CALLBACKS],
+  "no-else-return": [ERROR, { allowElseIf: false }],
+  "no-lonely-if": ERROR,
+  "no-nested-ternary": ERROR,
+  "no-bitwise": ERROR,
+  "no-sequences": ERROR,
+  "no-param-reassign": [ERROR, { props: true }],
+  "id-denylist": [ERROR, ...VAGUE_NAMES],
+  "no-restricted-syntax": [
+    ERROR,
+    { selector: `:matches(ClassDeclaration, ClassExpression)[superClass.name=${REACT_BASE_CLASS}]`, message: CLASS_COMPONENT_MESSAGE },
+    { selector: `:matches(ClassDeclaration, ClassExpression)[superClass.property.name=${REACT_BASE_CLASS}]`, message: CLASS_COMPONENT_MESSAGE },
+  ],
+};
+
+const magicNumberRules = {
+  "no-magic-numbers": "off",
+  "@typescript-eslint/no-magic-numbers": [
+    ERROR,
+    {
+      ignore: ALLOWED_NUMBERS,
+      ignoreEnums: true,
+      ignoreReadonlyClassProperties: true,
+      ignoreTypeIndexes: true,
+      ignoreNumericLiteralTypes: true,
+    },
+  ],
+};
+
+const errorHandlingRules = {
+  "no-empty": ERROR,
+  "preserve-caught-error": [ERROR, { requireCatchParameter: true }],
+  "@typescript-eslint/no-floating-promises": ERROR,
+  "@typescript-eslint/no-misused-promises": ERROR,
+  "@typescript-eslint/only-throw-error": ERROR,
+};
+
+export const conventionRules = {
+  ...typeSafetyRules,
+  ...importRules,
+  ...sizeAndShapeRules,
+  ...magicNumberRules,
+  ...errorHandlingRules,
+};
+
+// Test files state literal inputs and expected values, and nest describe/it callbacks.
+export const testFileRules = {
+  "@typescript-eslint/no-magic-numbers": "off",
+  "max-lines-per-function": "off",
+  "max-nested-callbacks": [ERROR, MAX_NESTED_CALLBACKS_IN_TESTS],
+};
