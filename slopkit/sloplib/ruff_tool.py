@@ -17,6 +17,8 @@ RUFF_SYNTAX_CODES = (None, "", "invalid-syntax")
 ENABLED_BLOCK = re.compile(r"^linter\.rules\.enabled = \[\n(.*?)^\]", re.MULTILINE | re.DOTALL)
 # noqa comments must not hide a finding from the ratchet: legacy findings live in the baseline instead.
 LINT_FLAGS = ("check", "--output-format", "json", "--ignore-noqa")
+# Everything after this is a path, even if a path in slop.config.json were to look like an option.
+END_OF_OPTIONS = "--"
 RULE_CODE = re.compile(r"\(([A-Z]+[0-9]+)\),?\s*$", re.MULTILINE)
 
 
@@ -50,7 +52,7 @@ def _finding(root: Path, item: dict[str, Any]) -> Finding:
 
 
 def lint(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) -> list[Finding]:
-    results = run_for_json([*command(versions), *LINT_FLAGS, *paths], root, NAME)
+    results = run_for_json([*command(versions), *LINT_FLAGS, END_OF_OPTIONS, *paths], root, NAME)
     if not isinstance(results, list):
         raise ToolError("ruff printed JSON that is not a list of findings")
     return [_finding(root, item) for item in results]
@@ -58,7 +60,7 @@ def lint(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) -> list[F
 
 def enabled_rules(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) -> set[str]:
     """Rule codes ruff reports as enabled for the configured paths, plus the runner's own ids."""
-    shown = run_tool([*command(versions), "check", "--show-settings", *paths], root, NAME)
+    shown = run_tool([*command(versions), "check", "--show-settings", END_OF_OPTIONS, *paths], root, NAME)
     block = ENABLED_BLOCK.search(shown.stdout)
     if shown.returncode != 0 or block is None:
         raise ToolError(f"ruff --show-settings did not list enabled rules:\n{shown.stderr.strip()}")
@@ -66,4 +68,4 @@ def enabled_rules(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) 
 
 
 def autofix(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) -> None:
-    run_tool([*command(versions), "check", "--fix", *paths], root, NAME)
+    run_tool([*command(versions), "check", "--fix", END_OF_OPTIONS, *paths], root, NAME)

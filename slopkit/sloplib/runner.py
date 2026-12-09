@@ -17,6 +17,7 @@ from sloplib.manifest import VERSIONS_NAME
 @dataclass(frozen=True)
 class Context:
     root: Path
+    kit_dir: Path
     config: RepoConfig
     versions: dict[str, Any]
     guidance: dict[str, str]
@@ -29,7 +30,7 @@ class Context:
 def load_context(root: Path, kit_dir: Path) -> Context:
     config = load_config(root)
     versions = json.loads((kit_dir / VERSIONS_NAME).read_text(encoding="utf-8"))
-    return Context(root, config, versions, load_guidance(kit_dir, config.guidance))
+    return Context(root, kit_dir, config, versions, load_guidance(kit_dir, config.guidance))
 
 
 def collect_findings(context: Context) -> list[Finding]:

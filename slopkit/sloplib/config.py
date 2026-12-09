@@ -12,6 +12,7 @@ DEFAULT_TSCONFIG = "tsconfig.json"
 BASELINE_KEY = "baseline"
 BASELINE_RETIRED = "retired"
 PLACEHOLDER_PREFIX = "REPLACE"
+OPTION_PREFIX = "-"
 
 
 class ConfigError(Exception):
@@ -43,9 +44,19 @@ def _language_paths(raw: dict[str, Any], language: str, root: Path) -> tuple[str
         raise ConfigError(f"{CONFIG_NAME}: {language} must be an object with a paths list")
     paths = _string_list(section.get("paths"), f"{language}.paths")
     for path in paths:
-        if not (root / path).exists():
-            raise ConfigError(f"{CONFIG_NAME}: {language}.paths names {path}, which does not exist")
+        _require_repo_path(root, path, f"{language}.paths")
     return paths
+
+
+def _require_repo_path(root: Path, path: str, where: str) -> None:
+    """A configured path is handed to eslint and ruff, so it must be a real location inside the repo."""
+    if path.startswith(OPTION_PREFIX):
+        raise ConfigError(f"{CONFIG_NAME}: {where} entry {path} must not start with '-' (it would read as an option)")
+    resolved = (root / path).resolve()
+    if resolved != root and root not in resolved.parents:
+        raise ConfigError(f"{CONFIG_NAME}: {where} entry {path} resolves to {resolved}, which is outside the repo")
+    if not resolved.exists():
+        raise ConfigError(f"{CONFIG_NAME}: {where} names {path}, which does not exist")
 
 
 def _ticket_prefixes(raw: dict[str, Any]) -> tuple[str, ...]:
@@ -74,12 +85,15 @@ def parse_config(text: str, root: Path) -> RepoConfig:
     if ts_paths is None and py_paths is None:
         raise ConfigError(f"{CONFIG_NAME}: add a ts or py section, otherwise there is nothing to lint")
     ts_section = raw.get("ts") or {}
+    tsconfig = str(ts_section.get("tsconfig", DEFAULT_TSCONFIG))
+    if ts_paths is not None and (root / tsconfig).exists():
+        _require_repo_path(root, tsconfig, "ts.tsconfig")
     return RepoConfig(
         root=root,
         ticket_prefixes=_ticket_prefixes(raw),
         ts_paths=ts_paths,
         py_paths=py_paths,
-        tsconfig=str(ts_section.get("tsconfig", DEFAULT_TSCONFIG)),
+        tsconfig=tsconfig,
         guidance=_guidance(raw),
         baseline_retired=raw.get(BASELINE_KEY) == BASELINE_RETIRED,
     )

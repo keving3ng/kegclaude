@@ -13,9 +13,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
 KIT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(KIT_DIR))
+
+from sloplib import manifest  # noqa: E402
+
 SYNC = KIT_DIR / "sync.py"
 PINNED_RUFF = json.loads((KIT_DIR / "versions.json").read_text(encoding="utf-8"))["tools"]["ruff"]
 MAIN_BRANCH = "main"
@@ -23,7 +28,9 @@ MAIN_BRANCH = "main"
 FAKE_ESLINT = '''#!{python}
 import json, pathlib, sys
 args = sys.argv[1:]
-paths = [arg for arg in args if not arg.startswith("--") and arg != "json"]
+if "--print-config" not in args and "--" not in args:
+    sys.exit("fake eslint: paths must come after --")
+paths = args[args.index("--") + 1:] if "--" in args else []
 rules_file = pathlib.Path("fake-eslint-rules.json")
 enabled = json.loads(rules_file.read_text()) if rules_file.exists() else ["fake/any", "fake/bang"]
 if "--print-config" in args:
@@ -55,7 +62,9 @@ args = sys.argv[1:]
 if args == ["--version"]:
     print("ruff {version}")
     sys.exit(0)
-paths = [arg for arg in args[1:] if not arg.startswith("--") and arg != "json"]
+if "--" not in args:
+    sys.exit("fake ruff: paths must come after --")
+paths = args[args.index("--") + 1:]
 if "--show-settings" in args:
     print("linter.rules.enabled = [\\n\\tunused-import (F401),\\n\\tbare-except (E722),\\n]")
     sys.exit(0)
@@ -127,6 +136,18 @@ class FixtureRepoCase(unittest.TestCase):
     def init_baseline_on_main(self) -> None:
         self.assertEqual(self.slop("baseline", "--init").returncode, 0)
         self.commit("baseline")
+
+    def sync_kit(self) -> None:
+        synced = subprocess.run([sys.executable, str(SYNC), "sync", str(self.repo)], capture_output=True, text=True)
+        self.assertEqual(synced.returncode, 0, synced.stderr)
+
+    def edit_vendored_json(self, name: str, change: Callable[[dict], None]) -> None:
+        """Change a vendored kit file and re-hash the manifest, as an agent hiding its tracks would."""
+        path = self.repo / "tools/slopkit" / name
+        document = json.loads(path.read_text(encoding="utf-8"))
+        change(document)
+        path.write_text(json.dumps(document), encoding="utf-8")
+        manifest.write_manifest(self.repo / "tools/slopkit")
 
     def path_without(self, *tools: str) -> str:
         """A PATH that has git but none of the named tools, to prove a missing tool is an error."""

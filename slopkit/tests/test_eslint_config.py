@@ -11,6 +11,10 @@ import unittest
 from pathlib import Path
 
 KIT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(KIT_DIR))
+
+import update_rules  # noqa: E402
+
 FIXTURE = KIT_DIR / "tests" / "fixtures" / "ts-project"
 NODE_MODULES = KIT_DIR / "node_modules"
 ESLINT = NODE_MODULES / ".bin" / "eslint"
@@ -53,6 +57,11 @@ class FixtureVerdictTest(KitNodeCase):
         configured = {rule for rule, setting in json.loads(printed.stdout).items() if setting != "off"}
         covered = set(load_json(FIXTURE / "expected-violations.json").values())
         self.assertEqual(configured - covered, set())
+
+
+class KitRulesFileTest(KitNodeCase):
+    def test_rules_json_lists_exactly_what_the_kit_enables(self) -> None:
+        self.assertEqual(load_json(KIT_DIR / "rules.json"), update_rules.build_rules(), "run slopkit/update_rules.py")
 
 
 class PinnedVersionsTest(unittest.TestCase):

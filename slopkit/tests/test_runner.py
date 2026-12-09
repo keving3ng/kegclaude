@@ -172,11 +172,13 @@ class RatchetBypassTest(FixtureRepoCase):
         self.init_baseline_on_main()
         self.git("checkout", "-q", "-b", "work")
         self.write("src/sub/b.ts", "export {};\n")
+        self.write("elsewhere/c.ts", "export {};\n")
         self.write("tsconfig.other.json", '{ "compilerOptions": { "strict": true } }')
         narrowed = {
             "py section removed": {"ticket_prefixes": ["TEST"], "ts": {"paths": ["src"]}},
             "src is no longer linted": {**DEFAULT_CONFIG, "ts": {"paths": ["src/sub"]}},
             "tsconfig changed": {**DEFAULT_CONFIG, "ts": {"paths": ["src"], "tsconfig": "tsconfig.other.json"}},
+            "src is no longer linted (ts.paths": {**DEFAULT_CONFIG, "ts": {"paths": ["src/../elsewhere"]}},
         }
         for expected, config in narrowed.items():
             with self.subTest(expected):
@@ -194,6 +196,66 @@ class RatchetBypassTest(FixtureRepoCase):
         self.commit("lint one more directory")
         checked = self.slop("check", "--base", "main")
         self.assertEqual(checked.returncode, 0, checked.stdout)
+
+    def disable_and_drop_fake_any(self) -> None:
+        self.write("fake-eslint-rules.json", json.dumps(["fake/bang"]))
+        self.assertEqual(self.slop("baseline", "--drop-rule", "fake/any").returncode, 0)
+        self.commit("disable and drop fake/any")
+
+    def test_a_faked_kit_version_does_not_allow_dropping_a_rule(self) -> None:
+        self.init_baseline_on_main()
+        self.git("checkout", "-q", "-b", "work")
+        self.edit_vendored_json("versions.json", lambda versions: versions.update(kit_version="9.9.9"))
+        self.disable_and_drop_fake_any()
+        checked = self.slop("check", "--base", "main")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("rule fake/any was removed", checked.stdout)
+
+    def test_a_rule_the_kit_itself_removed_may_be_dropped(self) -> None:
+        self.edit_vendored_json("rules.json", lambda rules: rules["eslint"].append("fake/any"))
+        self.init_baseline_on_main()
+        self.git("checkout", "-q", "-b", "work")
+        self.sync_kit()
+        self.disable_and_drop_fake_any()
+        checked = self.slop("check", "--base", "main")
+        self.assertEqual(checked.returncode, 0, checked.stdout)
+
+    def test_a_hand_edited_vendored_kit_fails_against_the_base(self) -> None:
+        self.init_baseline_on_main()
+        self.write("tools/slopkit/sloplib/__init__.py", "EDITED = True\n")
+        checked = self.slop("check", "--base", "main")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("modified: sloplib/__init__.py", checked.stdout)
+
+    def test_lint_paths_that_look_like_options_or_leave_the_repo_are_refused(self) -> None:
+        (self.repo / "outside-link").symlink_to(self.repo.parent)
+        self.write("-x/a.ts", "export {};\n")
+        cases = {"must not start with '-'": "-x", "outside the repo": "outside-link", "outside the repo ": "../bin"}
+        for expected, path in cases.items():
+            with self.subTest(path):
+                self.write("slop.config.json", json.dumps({**DEFAULT_CONFIG, "ts": {"paths": [path]}}))
+                checked = self.slop("check")
+                self.assertEqual(checked.returncode, EXIT_CANNOT_RUN)
+                self.assertIn(expected.strip(), checked.stderr)
+
+    def test_changed_lint_config_files_fail_against_the_base(self) -> None:
+        self.write("ruff.toml", 'extend = "tools/slopkit/ruff.toml"\n')
+        self.init_baseline_on_main()
+        self.git("checkout", "-q", "-b", "work")
+        self.write("pyproject.toml", '[project]\nname = "fixture"\n')
+        self.commit("a pyproject change that does not touch ruff")
+        self.assertEqual(self.slop("check", "--base", "main").returncode, 0)
+        changes = {
+            "ruff.toml": 'extend = "tools/slopkit/ruff.toml"\n[lint.per-file-ignores]\n"py/a.py" = ["F401"]\n',
+            "src/eslint.config.js": "export default [];\n",
+            "pyproject.toml": '[project]\nname = "fixture"\n[tool.ruff]\nextend-exclude = ["py"]\n',
+        }
+        for path, text in changes.items():
+            with self.subTest(path):
+                self.write(path, text)
+                checked = self.slop("check", "--base", "main")
+                self.assertEqual(checked.returncode, 1)
+                self.assertIn(f"lint config {path} changed", checked.stdout)
 
     def test_a_strict_family_flag_switched_off_is_a_finding_even_through_extends(self) -> None:
         self.write("tsconfig.base.json", '{ "compilerOptions": { "strict": true, "noImplicitAny": false } }')

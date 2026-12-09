@@ -17,6 +17,8 @@ PROBE_FILE_NAME = "__slop_probe__.ts"
 SEVERITY_OFF = (0, "off")
 # eslint-disable comments must not hide a finding from the ratchet: legacy findings live in the baseline instead.
 LINT_FLAGS = ("--format", "json", "--no-inline-config")
+# Everything after this is a path, even if a path in slop.config.json were to look like an option.
+END_OF_OPTIONS = "--"
 
 
 def install_command(versions: dict[str, Any]) -> str:
@@ -46,7 +48,7 @@ def _file_findings(root: Path, result: dict[str, Any]) -> list[Finding]:
 
 
 def lint(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) -> list[Finding]:
-    results = run_for_json([binary(root, versions), *LINT_FLAGS, *paths], root, NAME)
+    results = run_for_json([binary(root, versions), *LINT_FLAGS, END_OF_OPTIONS, *paths], root, NAME)
     if not isinstance(results, list):
         raise ToolError("eslint printed JSON that is not a list of file results")
     return [finding for result in results for finding in _file_findings(root, result)]
@@ -69,4 +71,4 @@ def enabled_rules(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) 
 
 
 def autofix(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) -> None:
-    run_tool([binary(root, versions), "--fix", *paths], root, NAME)
+    run_tool([binary(root, versions), "--fix", END_OF_OPTIONS, *paths], root, NAME)

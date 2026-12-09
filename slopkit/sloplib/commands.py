@@ -22,6 +22,7 @@ from sloplib.baseline import (
 from sloplib.config import CONFIG_NAME, mark_baseline_retired
 from sloplib.findings import Counts, Finding, count_findings, total, totals_by_rule
 from sloplib.guidance import guidance_for
+from sloplib.manifest import verify_vendored
 from sloplib.runner import Context, autofix, collect_findings, enabled_rules
 
 EXIT_OK = 0
@@ -60,7 +61,7 @@ def _print_disabled(rules: list[str]) -> None:
         print(f"rule {rule} is in {BASELINE_NAME} but is no longer enabled")
     if rules:
         print("DO INSTEAD: re-enable the rule in the lint config. Only when a kit upgrade removed it, run "
-              f"`{SLOP} baseline --drop-rule <rule>`; without a kit upgrade `check --base` refuses the drop.")
+              f"`{SLOP} baseline --drop-rule <rule>`; `check --base` refuses the drop while the vendored kit still enables the rule.")
 
 
 def _print_unrecorded(rules: list[str]) -> None:
@@ -74,7 +75,8 @@ def _print_unrecorded(rules: list[str]) -> None:
 def _base_problems(context: Context, base_ref: str | None, baseline: Baseline | None) -> list[str]:
     if base_ref is None:
         return []
-    return basecheck.base_problems(context.root, base_ref, baseline, context.config, context.kit_version)
+    tampered = [f"the vendored kit fails self-check: {problem}" for problem in verify_vendored(context.kit_dir)]
+    return tampered + basecheck.base_problems(context.root, base_ref, baseline, context.config)
 
 
 def _print_base_problems(problems: list[str], base_ref: str | None) -> None:
