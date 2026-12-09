@@ -16,10 +16,11 @@ import unittest
 from collections.abc import Callable
 from pathlib import Path
 
-KIT_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(KIT_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sloplib import manifest  # noqa: E402
+from sloplib import manifest
+
+KIT_DIR = Path(__file__).resolve().parent.parent
 
 SYNC = KIT_DIR / "sync.py"
 PINNED_RUFF = json.loads((KIT_DIR / "versions.json").read_text(encoding="utf-8"))["tools"]["ruff"]

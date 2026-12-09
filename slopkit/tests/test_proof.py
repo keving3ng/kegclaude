@@ -10,7 +10,7 @@ from fixture_repo import DEFAULT_CONFIG, KIT_DIR, FixtureRepoCase
 
 sys.path.insert(0, str(KIT_DIR))
 
-from sloplib.testcounts import TestCounts, parse_counts  # noqa: E402
+from sloplib.testcounts import TestCounts, parse_counts
 
 UNIT_COMMAND = f"{sys.executable} -m unittest discover -s unit"
 BUGGY_ADD = "def add(left, right):\n    return left - right\n"
