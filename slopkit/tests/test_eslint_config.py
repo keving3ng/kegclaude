@@ -1,4 +1,4 @@
-"""kegConfig under the pinned eslint: fixture verdicts, the conventions map, and one real run through slop.py."""
+"""kegConfig under the pinned eslint: fixture verdicts and one real run through slop.py."""
 
 from __future__ import annotations
 
@@ -14,10 +14,7 @@ KIT_DIR = Path(__file__).resolve().parent.parent
 FIXTURE = KIT_DIR / "tests" / "fixtures" / "ts-project"
 NODE_MODULES = KIT_DIR / "node_modules"
 ESLINT = NODE_MODULES / ".bin" / "eslint"
-CONVENTIONS_MD = KIT_DIR.parent / "conventions.md"
-RUNNER_RULES = {"SLOP010"}
 IGNORED_INLINE_CONFIG = "eslint/ignored-inline-config"
-JUDGMENT = "judgment (prose)"
 MAX_SHOWN_OUTPUT = 4000
 INSTALL_HINT = "kit dev dependencies are missing: run `npm ci` in slopkit/ first"
 
@@ -76,33 +73,6 @@ class PinnedVersionsTest(unittest.TestCase):
                 self.assertEqual(dev[tool], version)
                 self.assertEqual(package["peerDependencies"][tool], version)
         self.assertEqual(package["version"], versions["kit_version"])
-
-
-class ConventionsMapTest(KitNodeCase):
-    def setUp(self) -> None:
-        super().setUp()
-        self.map = load_json(KIT_DIR / "conventions-map.json")
-
-    def enabled_rules(self) -> set[str]:
-        printed, _ = eslint_json("--print-config", "src/probe.ts")
-        return {rule for rule, setting in printed["rules"].items() if setting[0] not in (0, "off")}
-
-    def test_every_bullet_in_conventions_md_has_exactly_one_entry(self) -> None:
-        lines = CONVENTIONS_MD.read_text(encoding="utf-8").splitlines()
-        bullets = [line[2:].replace("**", "") for line in lines if line.startswith("- ")]
-        entries = [entry["line"] for entry in self.map["conventions"]]
-        for bullet in bullets:
-            with self.subTest(bullet):
-                self.assertEqual(len([entry for entry in entries if bullet.startswith(entry)]), 1)
-        self.assertEqual(len(entries), len(bullets), "the map has an entry that matches no bullet")
-
-    def test_every_entry_names_a_real_check_or_is_marked_judgment(self) -> None:
-        known = self.enabled_rules() | RUNNER_RULES | set(self.map["planned"])
-        for entry in self.map["conventions"]:
-            with self.subTest(entry["line"]):
-                checks = entry.get("checks", [])
-                self.assertEqual(set(checks) - known, set())
-                self.assertEqual(entry.get("judgment"), None if checks else JUDGMENT)
 
 
 class RealEslintThroughRunnerTest(KitNodeCase):

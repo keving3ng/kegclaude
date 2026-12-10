@@ -3,46 +3,22 @@
 from __future__ import annotations
 
 import json
-import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+from enabled_rules import ESLINT, INSTALL_HINT, eslint_rules, ruff_rules
 from fixture_repo import DEFAULT_CONFIG, KIT_DIR, FixtureRepoCase
 
 sys.path.insert(0, str(KIT_DIR))
 
-from sloplib import eslint_tool, pychecks, ruff_tool, tsconfig
+from sloplib import pychecks, tsconfig
 from sloplib.guidance import FAMILY_MARK, entry_for, guidance_for, suggests_suppression
 
-TS_PROJECT = KIT_DIR / "tests" / "fixtures" / "ts-project"
-VERSIONS = json.loads((KIT_DIR / "versions.json").read_text(encoding="utf-8"))
 TABLE = json.loads((KIT_DIR / "guidance.json").read_text(encoding="utf-8"))
-ESLINT = KIT_DIR / "node_modules" / ".bin" / "eslint"
-INSTALL_HINT = "kit dev dependencies are missing: run `npm ci` in slopkit/ first"
 RUNNER_RULES = {*tsconfig.RUNNER_RULES, *pychecks.PYTHON_RULES}
 EXIT_CANNOT_RUN = 2
-
-
-def eslint_rules() -> set[str]:
-    """Rules kegConfig enables for the fixture project, through the real eslint, plus the runner's eslint ids."""
-    command = [str(ESLINT), "--print-config", "src/probe.ts"]
-    printed = subprocess.run(command, cwd=TS_PROJECT, capture_output=True, text=True, check=True)
-    rules = json.loads(printed.stdout)["rules"]
-    enabled = {rule for rule, setting in rules.items() if setting[0] not in (0, "off")}
-    return enabled | set(eslint_tool.RUNNER_RULES)
-
-
-def ruff_rules(repo: Path) -> set[str]:
-    """Rules the kit's ruff.toml enables for a repo whose ruff.toml extends it, through the real ruff."""
-    (repo / "tools/slopkit").mkdir(parents=True)
-    (repo / "pkg").mkdir()
-    shutil.copyfile(KIT_DIR / "ruff.toml", repo / "tools/slopkit/ruff.toml")
-    shutil.copyfile(KIT_DIR / "templates/repo-ruff.toml", repo / "ruff.toml")
-    (repo / "pkg/module.py").write_text("", encoding="utf-8")
-    return ruff_tool.enabled_rules(repo, ("pkg",), VERSIONS)
 
 
 class EveryRuleHasGuidanceTest(unittest.TestCase):
