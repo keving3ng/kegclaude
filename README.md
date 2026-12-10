@@ -52,131 +52,104 @@ The interactive permission mode (auto/plan/bypassPermissions) is not in the stat
 
 ---
 
-## Hooks (`~/.claude/settings.json`)
+## Why the hooks and plugins are set up this way
 
-### Stop hook — sound + terminal color
+The tables of hooks, plugins, skills and settings are generated (see "Environment reference" below), so they cannot drift. This section keeps only the reasons.
 
-On every Stop event (Claude finishes responding):
+- **Stop and UserPromptSubmit hooks:** a sound and an orange terminal tab say Claude is done and waiting; submitting a prompt resets the tab colour, which means Claude is working.
+- **PreToolUse (Bash) guard:** a regex over the raw command text denies destructive commands and asks Kevin to run them by hand. Replacing it with a parsed, tested guard is AGENTCONFIG-12 and needs Kevin's review. The second Bash hook is an async audit log at `~/.claude/bash-history.log`.
+- **PostToolUse (Write|Edit):** formats JS/TS files with `biome` and never blocks on an error.
+- **PreCompact:** reminds Claude to keep task state, open questions, file paths in progress and key decisions.
+- **Plugins:** a startup-size audit of plugins, skills and MCP servers, with a proposal to trim them, is in [startup-context-audit.md](startup-context-audit.md). It is waiting for Kevin's decision.
 
-1. **Sound:** plays `Glass.aiff` via `afplay`
-2. **Terminal tab color:** turns orange (`rgb(255, 128, 0)`) — signals Claude is done/waiting
+<!-- generated:env:start -->
+## Environment reference (generated)
 
-```json
-{ "type": "command", "command": "afplay /System/Library/Sounds/Glass.aiff" },
-{ "type": "command", "command": "printf \"\\033]6;1;bg;red;brightness;255\\a\\033]6;1;bg;green;brightness;128\\a\\033]6;1;bg;blue;brightness;0\\a\" > /dev/tty" }
-```
+Generated from `~/.claude/settings.json` and `~/.claude/skills/*/SKILL.md` by
+`python3 scripts/render_env_reference.py`. Do not edit between the markers; change the
+environment, then regenerate. `--check` fails when this block is stale.
 
-### UserPromptSubmit hook — color reset
+### Settings
 
-When you submit a prompt, the terminal tab color resets to default — signals Claude is thinking.
-
-```json
-{ "type": "command", "command": "printf \"\\033]6;1;bg;*;default\\a\" > /dev/tty" }
-```
-
-### PreToolUse (Bash) — safety gate + audit log
-
-Two hooks fire before every Bash command:
-
-**1. Destructive command guard** — blocks dangerous patterns and forces manual confirmation:
-- `rm -rf`
-- `git push --force`
-- `DROP TABLE`
-- `git reset --hard`
-- `git clean -f`
-- `git branch -D`
-
-Returns a `permissionDecision: "deny"` with a message to run manually if intended.
-
-**2. Bash audit log** — appends every command to `~/.claude/bash-history.log` with a timestamp. Runs async so it never blocks.
-
-### PostToolUse (Write|Edit) — auto-format
-
-After every file write or edit, if the file is a JS/TS variant (`js/ts/jsx/tsx/mjs/cjs`), runs:
-```bash
-biome format --write <file>
-```
-Silently no-ops on errors so it never blocks. Respects `biome.json` if present in the project.
-
-### PreCompact hook — context preservation prompt
-
-Before auto-compact fires, injects a system message reminding Claude to preserve:
-- Current task state
-- Open questions
-- File paths in progress
-- Key decisions
-
----
-
-## Enabled Plugins
-
-A startup-size audit of these plugins, the custom skills and the MCP servers, with a proposal to trim them, is in [startup-context-audit.md](startup-context-audit.md). It is waiting for Kevin's decision; nothing has been changed yet.
-
-| Plugin | Purpose |
+| Setting | Value |
 |---|---|
-| `discord` | Discord bot integration — reply in channels from Claude |
-| `code-review` | PR code review agent |
-| `github` | GitHub issue/PR tools |
-| `typescript-lsp` | TypeScript language server tools |
-| `code-simplifier` | Simplify and clean up changed code |
-| `feature-dev` | Feature development with architecture focus |
-| `claude-md-management` | Audit and improve CLAUDE.md files |
-| `skill-creator` | Create and iterate on custom skills |
-| `security-guidance` | Security review guidance |
-| `claude-code-setup` | Automation recommendations |
+| `advisorModel` | `"opus"` |
+| `agentPushNotifEnabled` | `true` |
+| `alwaysThinkingEnabled` | `true` |
+| `effortLevel` | `"high"` |
+| `inputNeededNotifEnabled` | `true` |
+| `model` | `"sonnet"` |
+| `outputStyle` | `"Concise"` |
+| `skipAutoPermissionPrompt` | `true` |
+| `skipDangerousModePermissionPrompt` | `true` |
+| `voiceEnabled` | `true` |
 
----
+### Status line
 
-## Custom Skills (`~/.claude/skills/`)
+Command: `bash ~/.claude/statusline.sh`
 
-### `deploy-to-jonas`
+### Plugins
 
-Trigger: setting up a new repo/service to deploy to Jonas (homelab Unraid server).
+| Plugin | State |
+|---|---|
+| `caveman@caveman` | enabled |
+| `claude-code-setup@claude-plugins-official` | disabled |
+| `claude-md-management@claude-plugins-official` | disabled |
+| `code-review@claude-plugins-official` | enabled |
+| `code-simplifier@claude-plugins-official` | disabled |
+| `discord@claude-plugins-official` | disabled |
+| `feature-dev@claude-plugins-official` | enabled |
+| `frontend-design@claude-plugins-official` | enabled |
+| `github@claude-plugins-official` | enabled |
+| `security-guidance@claude-plugins-official` | enabled |
+| `skill-creator@claude-plugins-official` | disabled |
+| `superpowers@claude-plugins-official` | enabled |
+| `typescript-lsp@claude-plugins-official` | enabled |
 
-Covers 5 deploy channels:
-- **A** — Custom Docker image via GitHub Actions CI → Zot registry → SSH deploy
-- **B** — npm library to Verdaccio private registry (`@keg/*` scope)
-- **C** — Third-party container via Watchtower auto-updates
-- **D** — Public Docker image via CI-controlled redeploy
-- **E** — Generate a new channel prompt for novel cases
+### Hooks
 
-Key patterns enforced:
-- `docker stop/rm/run` (never `restart` — doesn't pick up new image)
-- Both `daemon.json` AND `buildkitd-config-inline` needed for insecure Zot registry
-- Never commit `.npmrc` (contains Tailscale IP injected from secrets)
-- All custom images: `LABEL org.opencontainers.image.vendor="keg"`, no Watchtower label
-- `printf` not heredoc when writing files over SSH
-
-### `request-partiful-api-change`
-
-Trigger: working in `vball-tracker` and a needed change belongs in `keving3ng/partiful-api`.
-
-Flow: create GitHub issue tagged `@claude` → bot opens PR → CI smoke test → auto-merge.
-
-Don't use for vball-tracker-specific logic.
-
-### `standup`
-
-Trigger: `/standup` — summarize recent work across the current repo or a directory of repos.
-
-Logic:
-- Runs `git log --since=1.week.ago -n 30 --oneline --no-merges`
-- Falls back to `git log -n 30` if repo is dormant (no commits in past week)
-- Groups commits by theme, synthesizes into bullet points per repo
-- Ends with a one-sentence current state for each repo
-
----
-
-## MCP Servers (`~/.claude/settings.json`)
-
-| Server | Package | Purpose |
+| Event | Matcher | Command |
 |---|---|---|
-| `sequential-thinking` | `@modelcontextprotocol/server-sequential-thinking` | Structured scratchpad for complex multi-step reasoning |
-| `playwright` | `@playwright/mcp` | Real browser automation — navigate, click, screenshot |
+| Notification | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
+| PermissionRequest | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
+| PostToolUse | `Write\|Edit` | `file=$(jq -r '.tool_input.file_path // empty'); ext="${file##*.}"; if [[ "$ext" =~ ^(js\|ts\|jsx\|tsx\|mjs\|cjs)$ ]] && [ -f "$file" ]; then b...` |
+| PostToolUse | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
+| PreCompact | any | `echo '{"systemMessage": "Before compacting: preserve current task state, open questions, file paths in progress, and key decisions."}'` |
+| PreToolUse | `Bash` | `cmd=$(jq -r '.tool_input.command // empty'); if echo "$cmd" \| grep -qiE '(rm -rf\|git push.*--force\|drop table\|reset --hard\|git clean -f\|g...` |
+| PreToolUse | `Bash` | `jq -r '"[" + (now \| strftime("%H:%M:%S")) + "] " + (.tool_input.command // "")' >> ~/.claude/bash-history.log 2>/dev/null \|\| true` |
+| PreToolUse | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
+| SessionEnd | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
+| SessionStart | any | `node "/Users/kevingeng/.claude/hooks/caveman-activate.js"` |
+| SessionStart | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
+| Stop | any | `afplay -v 0.5 /System/Library/Sounds/Purr.aiff` |
+| Stop | any | `printf "\033]6;1;bg;red;brightness;255\a\033]6;1;bg;green;brightness;128\a\033]6;1;bg;blue;brightness;0\a" > /dev/tty` |
+| Stop | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
+| StopFailure | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
+| SubagentStop | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
+| UserPromptSubmit | any | `printf "\033]6;1;bg;*;default\a" > /dev/tty` |
+| UserPromptSubmit | any | `node "/Users/kevingeng/.claude/hooks/caveman-mode-tracker.js"` |
+| UserPromptSubmit | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 
-Both use `npx -y` and download on first use. No separate install required.
+### MCP servers in settings.json
 
----
+none configured in settings.json
+
+### Skills (`~/.claude/skills/`)
+
+| Skill | Description |
+|---|---|
+| `deploy-to-jonas` | Use when setting up a new repo or service to be deployed to Jonas (Kevin's homelab Unraid server), or when choosing how to deploy something new to Jonas. |
+| `deslopify` | Strip the "AI-generated" look and voice out of a web page, component, or block of UI copy. Rewrites design (gradient-everything, centered hero + 3 feature cards, glassmorphism, emoji icons, fake stats) and copy ("unlo... |
+| `fix-failing-ci` | Use when CI checks are failing on the current repo and you need to diagnose and fix them. Triages the most recent failed run, applies fixes, verifies locally, then pushes or opens a PR. |
+| `handoff` | Generate a copy-paste handoff document to resume work in a new session after clearing context. ALWAYS use when the user types /handoff, mentions clearing context, wants a summary to paste into a fresh conversation, or... |
+| `request-partiful-api-change` | Use when working in vball-tracker (or any partiful-api consumer) and a needed change belongs in the keving3ng/partiful-api package — new endpoints, auth changes, type fixes, etc. Do NOT use for vball-tracker-specific... |
+| `standup` | Summarize recent work across git repos. Use when the user asks what they've been working on, wants a standup summary, or needs to recap recent progress. |
+| `todo` | Capture an idea, task, or note to address later by appending it to ~/.claude/todo.md. Use when the user says "todo", "/todo", "note this for later", "add to my list", "remind me to", "I should do this later", "jot thi... |
+| `wiki-github-scan` | Scan GitHub repos and local ~/code/ for recent activity since the last scan, then update the wiki at ~/code/wiki/ accordingly — creating new project pages, updating changed ones, and refreshing the index. Use when the... |
+| `wiki-maintain` | Run a full maintenance pass on ~/code/wiki/ — GitHub scan, topic refresh, lint, and status updates — all in one go. Use when the user says "maintain the wiki", "update the wiki", "run wiki maintenance", "/wiki-maintai... |
+| `wiki-refresh-topics` | Re-read source files from actual project repositories to update cross-cutting topic pages in ~/code/wiki/topics/ — keeping pages like "infrastructure", "discord-webhooks", "deployment" current as projects evolve. Also... |
+| `wiki-web-ingest` | Deeply read web content (API docs, specs, guides, reference pages) and synthesize it into a well-structured wiki page at ~/code/wiki/ with source links preserved for future re-fetching. Use when the user says "add thi... |
+<!-- generated:env:end -->
 
 ## Global Context (`~/.claude/CLAUDE.md`)
 
@@ -225,14 +198,7 @@ Already installed: `jq`, `gh`. Skipped: `comby` (deprecated).
 
 ---
 
-## Other Global Settings
-
-| Setting | Value | Notes |
-|---|---|---|
-| `alwaysThinkingEnabled` | `true` | Extended thinking on by default |
-| `voiceEnabled` | `true` | Hold-to-talk voice dictation |
-| `skipDangerousModePermissionPrompt` | `true` | Already accepted the bypass prompt |
-| `permissions.allow` | `["Bash(chmod:*)"]` | Allow chmod without prompting — set in `settings.local.json`, not tracked in repo |
+## Pending settings changes
 
 ### Auto-compaction at 200k (not yet applied)
 
@@ -244,7 +210,7 @@ Planned: compact sessions near 200k tokens instead of the default window. The cu
 
 The docs say the desktop app reads the same settings files as the terminal. They also say a local Desktop session runs its own Claude Code version, shown in the Code tab, and Desktop scheduled tasks use a 1M window when no window is set. Whether a Desktop session honours a 200k window has not been checked yet.
 
-Open: add `autoCompactWindow` to `~/.claude/settings.json` on the Mac, run `/autocompact` in a terminal and a Desktop session to confirm 200k, and watch one long session compact near 200k. Then add `autoCompactWindow` to the table above and remove this section.
+Open: add `autoCompactWindow` to `~/.claude/settings.json` on the Mac, run `/autocompact` in a terminal and a Desktop session to confirm 200k, and watch one long session compact near 200k. Then remove this section; the setting will show in the generated settings table.
 
 ---
 
