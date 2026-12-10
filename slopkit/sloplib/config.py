@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from sloplib import rulesettings
+from sloplib.guidance import suggests_suppression
 
 CONFIG_NAME = "slop.config.json"
 DEFAULT_TSCONFIG = "tsconfig.json"
@@ -77,7 +78,14 @@ def _guidance(raw: dict[str, Any]) -> dict[str, str]:
     guidance = raw.get("guidance", {})
     if not isinstance(guidance, dict):
         raise ConfigError(f"{CONFIG_NAME}: guidance must be an object of rule id to text")
-    return {str(rule): str(text) for rule, text in guidance.items()}
+    table = {str(rule): str(text) for rule, text in guidance.items()}
+    for rule, text in table.items():
+        if suggests_suppression(text):
+            raise ConfigError(
+                f"{CONFIG_NAME}: guidance for {rule} tells the reader to hide the finding. "
+                "Guidance names the root-cause fix: what to write instead."
+            )
+    return table
 
 
 def _test_commands(raw: dict[str, Any]) -> tuple[tuple[str, str], ...]:
