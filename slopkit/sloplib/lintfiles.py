@@ -16,9 +16,10 @@ from sloplib.findings import VENDORED_KIT_PREFIX
 from sloplib.gitread import changed_paths, file_at, present_paths
 
 LINT_CONFIG_NAME = re.compile(r"(eslint\.config\.(js|mjs|cjs|ts|mts|cts)|\.eslintignore|\.?ruff\.toml)", re.IGNORECASE)
-# .gitignore decides which files ruff and eslint see, so a change to it (root or nested) is a lint-scope change.
-# It is only a lint config for change detection: a nested .gitignore is normal and never "a nested lint config".
-LINT_SCOPE_NAME = ".gitignore"
+# Ignore files decide which files ruff and eslint see (ruff's walker honours .gitignore and .ignore; .rgignore is
+# the same family), so a change to one (root or nested) is a lint-scope change. They are only lint config for
+# change detection: a nested ignore file is normal and never "a nested lint config".
+LINT_SCOPE_NAMES = frozenset({".gitignore", ".ignore", ".rgignore"})
 PYPROJECT_NAME = "pyproject.toml"
 UNREADABLE = "unreadable"
 ROOT = PurePosixPath(".")
@@ -47,7 +48,7 @@ def _is_lint_config_name(path: str) -> bool:
 
 
 def _is_lint_scope_file(path: str) -> bool:
-    return PurePosixPath(path).name.lower() == LINT_SCOPE_NAME
+    return PurePosixPath(path).name.lower() in LINT_SCOPE_NAMES
 
 
 def _pyproject_changed(root: Path, commit: str, path: str) -> bool:

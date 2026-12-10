@@ -254,9 +254,9 @@ class RatchetBypassTest(FixtureRepoCase):
     def test_a_changed_gitignore_fails_against_the_base_AGENTCONFIG_32(self) -> None:
         self.init_baseline_on_main()
         self.git("checkout", "-q", "-b", "work")
-        for path in (".gitignore", "src/.gitignore"):
+        for path in (".gitignore", "src/.gitignore", ".ignore", "src/.ignore", ".rgignore", "src/.RgIgnore", "py/.GitIgnore"):
             with self.subTest(path):
-                self.write(path, "*.py\n")
+                self.write(path, f"# {path}\n")
                 self.commit(f"edit {path}")
                 checked = self.slop("check", "--base", "main")
                 self.assertEqual(checked.returncode, 1)
