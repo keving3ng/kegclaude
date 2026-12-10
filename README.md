@@ -58,7 +58,7 @@ The tables of hooks, plugins, skills and settings are generated (see "Environmen
 
 - **Stop and UserPromptSubmit hooks:** a sound and an orange terminal tab say Claude is done and waiting; submitting a prompt resets the tab colour, which means Claude is working.
 - **PreToolUse (Bash) guard:** a regex over the raw command text denies destructive commands and asks Kevin to run them by hand. Replacing it with a parsed, tested guard is AGENTCONFIG-12 and needs Kevin's review. The second Bash hook is an async audit log at `~/.claude/bash-history.log`.
-- **PostToolUse (Write|Edit):** formats JS/TS files with `biome` and never blocks on an error.
+- **PostToolUse (Write|Edit):** formats JS/TS files with `biome` and never blocks on an error. `hooks/lint_on_write.py` does that and also runs `shellcheck -f gcc` on written shell scripts, returning findings to the agent. It is in this repo but not yet installed: Kevin switches the hook command in `~/.claude/settings.json` to `python3 ~/code/kegclaude/hooks/lint_on_write.py`.
 - **PreCompact:** reminds Claude to keep task state, open questions, file paths in progress and key decisions.
 - **Plugins:** a startup-size audit of plugins, skills and MCP servers, with a proposal to trim them, is in [startup-context-audit.md](startup-context-audit.md). It is waiting for Kevin's decision.
 
