@@ -1,0 +1,80 @@
+{
+  "description": "The glob dialect of slop.config.json. Every implementation (eslint/rules/glob.js, the Python checkers) must give these verdicts.",
+  "cases": [
+    {
+      "glob": "src/scheduler/**",
+      "path": "src/scheduler/retry.ts",
+      "matches": true
+    },
+    {
+      "glob": "src/scheduler/**",
+      "path": "src/scheduler/deep/er/retry.ts",
+      "matches": true
+    },
+    {
+      "glob": "src/scheduler/**",
+      "path": "src/scheduler.ts",
+      "matches": false
+    },
+    {
+      "glob": "src/scheduler/**",
+      "path": "src/schedulers/retry.ts",
+      "matches": false
+    },
+    {
+      "glob": "src/*.ts",
+      "path": "src/a.ts",
+      "matches": true
+    },
+    {
+      "glob": "src/*.ts",
+      "path": "src/web/a.ts",
+      "matches": false
+    },
+    {
+      "glob": "**/*.test.ts",
+      "path": "a.test.ts",
+      "matches": true
+    },
+    {
+      "glob": "**/*.test.ts",
+      "path": "src/web/a.test.ts",
+      "matches": true
+    },
+    {
+      "glob": "**/*.test.ts",
+      "path": "src/web/a.test.tsx",
+      "matches": false
+    },
+    {
+      "glob": "src/**/retry.ts",
+      "path": "src/retry.ts",
+      "matches": true
+    },
+    {
+      "glob": "src/**/retry.ts",
+      "path": "src/a/b/retry.ts",
+      "matches": true
+    },
+    {
+      "glob": "src/a?.ts",
+      "path": "src/ab.ts",
+      "matches": true
+    },
+    {
+      "glob": "src/a?.ts",
+      "path": "src/a/.ts",
+      "matches": false
+    },
+    {
+      "glob": "src/a.ts",
+      "path": "src/axts",
+      "matches": false
+    },
+    {
+      "glob": "src/(group)/+x.ts",
+      "path": "src/(group)/+x.ts",
+      "matches": true
+    }
+  ]
+}

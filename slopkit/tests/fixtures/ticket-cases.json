@@ -1,0 +1,104 @@
+{
+  "description": "What counts as a ticket id: one of ticket_prefixes, a dash and digits, on word boundaries. With no prefixes nothing counts. eslint/rules/ticket.js and sloplib/rulesettings.py must both give these verdicts.",
+  "cases": [
+    {
+      "prefixes": [
+        "BULLPEN",
+        "BENCH"
+      ],
+      "text": "BULLPEN-12",
+      "has_ticket": true
+    },
+    {
+      "prefixes": [
+        "BULLPEN",
+        "BENCH"
+      ],
+      "text": "tracked in BENCH-7, see there",
+      "has_ticket": true
+    },
+    {
+      "prefixes": [
+        "BULLPEN"
+      ],
+      "text": "UTF-8",
+      "has_ticket": false
+    },
+    {
+      "prefixes": [
+        "BULLPEN"
+      ],
+      "text": "SHA-256",
+      "has_ticket": false
+    },
+    {
+      "prefixes": [
+        "BULLPEN"
+      ],
+      "text": "OTHER-5",
+      "has_ticket": false
+    },
+    {
+      "prefixes": [
+        "BULLPEN"
+      ],
+      "text": "XBULLPEN-5",
+      "has_ticket": false
+    },
+    {
+      "prefixes": [
+        "BULLPEN"
+      ],
+      "text": "BULLPEN-5x",
+      "has_ticket": false
+    },
+    {
+      "prefixes": [
+        "BULLPEN"
+      ],
+      "text": "BULLPEN-",
+      "has_ticket": false
+    },
+    {
+      "prefixes": [
+        "BULLPEN"
+      ],
+      "text": "bullpen-5",
+      "has_ticket": false
+    },
+    {
+      "prefixes": [
+        "A.B"
+      ],
+      "text": "AxB-1",
+      "has_ticket": false
+    },
+    {
+      "prefixes": [
+        "A.B"
+      ],
+      "text": "A.B-1",
+      "has_ticket": true
+    },
+    {
+      "prefixes": [],
+      "text": "BULLPEN-12",
+      "has_ticket": false
+    },
+    {
+      "prefixes": [],
+      "text": "-8",
+      "has_ticket": false
+    },
+    {
+      "prefixes": [],
+      "text": "UTF-8",
+      "has_ticket": false
+    },
+    {
+      "prefixes": [],
+      "text": "",
+      "has_ticket": false
+    }
+  ]
+}

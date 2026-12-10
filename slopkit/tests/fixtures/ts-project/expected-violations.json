@@ -1,0 +1,136 @@
+{
+  "src/lib/reaches-into-app.ts": [
+    "keg/import-boundary"
+  ],
+  "src/violations/bare-timer.ts": [
+    "keg/no-bare-timers"
+  ],
+  "src/violations/barrel/index.ts": [
+    "keg/no-barrel-reexport"
+  ],
+  "src/violations/bitwise.ts": [
+    "no-bitwise"
+  ],
+  "src/violations/boolean-in-template.ts": [
+    "@typescript-eslint/restrict-template-expressions"
+  ],
+  "src/violations/class-component.ts": [
+    "no-restricted-syntax"
+  ],
+  "src/violations/comment-without-ticket.ts": [
+    "keg/comment-ticket"
+  ],
+  "src/violations/complexity.ts": [
+    "complexity"
+  ],
+  "src/violations/cycle-a.ts": [
+    "import-x/no-cycle"
+  ],
+  "src/violations/cycle-b.ts": [
+    "import-x/no-cycle"
+  ],
+  "src/violations/else-return.ts": [
+    "no-else-return"
+  ],
+  "src/violations/empty-catch.ts": [
+    "keg/no-swallowed-catch",
+    "no-empty"
+  ],
+  "src/violations/explicit-any.ts": [
+    "@typescript-eslint/no-explicit-any"
+  ],
+  "src/violations/floating-promise.ts": [
+    "@typescript-eslint/no-floating-promises"
+  ],
+  "src/violations/import-order.ts": [
+    "import-x/order"
+  ],
+  "src/violations/inline-suppression.ts": [
+    "eslint/ignored-inline-config",
+    "keg/no-inline-suppression"
+  ],
+  "src/violations/lonely-if.ts": [
+    "no-lonely-if"
+  ],
+  "src/violations/long-file.ts": [
+    "max-lines"
+  ],
+  "src/violations/long-function.ts": [
+    "max-lines-per-function"
+  ],
+  "src/violations/lost-cause.ts": [
+    "preserve-caught-error"
+  ],
+  "src/violations/magic-number.ts": [
+    "@typescript-eslint/no-magic-numbers"
+  ],
+  "src/violations/max-depth.ts": [
+    "max-depth"
+  ],
+  "src/violations/max-params.ts": [
+    "max-params"
+  ],
+  "src/violations/missing-return-type.ts": [
+    "@typescript-eslint/explicit-module-boundary-types"
+  ],
+  "src/violations/misused-promise.ts": [
+    "@typescript-eslint/no-misused-promises"
+  ],
+  "src/violations/nested-callbacks.ts": [
+    "max-nested-callbacks"
+  ],
+  "src/violations/nested-ternary.ts": [
+    "no-nested-ternary"
+  ],
+  "src/violations/non-null-assertion.ts": [
+    "@typescript-eslint/no-non-null-assertion"
+  ],
+  "src/violations/param-reassign.ts": [
+    "no-param-reassign"
+  ],
+  "src/violations/relative-over-alias.ts": [
+    "keg/prefer-path-alias"
+  ],
+  "src/violations/repeated-string.ts": [
+    "keg/no-repeated-string"
+  ],
+  "src/violations/restricted-api.ts": [
+    "keg/restricted-api"
+  ],
+  "src/violations/self-import.ts": [
+    "import-x/no-self-import"
+  ],
+  "src/violations/sequences.ts": [
+    "no-sequences"
+  ],
+  "src/violations/swallowed-catch.ts": [
+    "keg/no-swallowed-catch"
+  ],
+  "src/violations/throw-literal.ts": [
+    "@typescript-eslint/only-throw-error"
+  ],
+  "src/violations/ts-expect-error.ts": [
+    "@typescript-eslint/ban-ts-comment"
+  ],
+  "src/violations/type-alias-for-shape.ts": [
+    "@typescript-eslint/consistent-type-definitions"
+  ],
+  "src/violations/unsafe-argument.ts": [
+    "@typescript-eslint/no-unsafe-argument"
+  ],
+  "src/violations/unsafe-assignment.ts": [
+    "@typescript-eslint/no-unsafe-assignment"
+  ],
+  "src/violations/unsafe-call.ts": [
+    "@typescript-eslint/no-unsafe-call"
+  ],
+  "src/violations/unsafe-member-access.ts": [
+    "@typescript-eslint/no-unsafe-member-access"
+  ],
+  "src/violations/unsafe-return.ts": [
+    "@typescript-eslint/no-unsafe-return"
+  ],
+  "src/violations/vague-name.ts": [
+    "keg/no-vague-name"
+  ]
+}

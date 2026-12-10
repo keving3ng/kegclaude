@@ -3,64 +3,59 @@
 Kevin does not actively review generated code. Write code that is self-evidently correct:
 explicit over clever, obvious over concise, predictable over flexible.
 
+Ids in brackets are checks run by `tools/slopkit/slop.py check`; its output says what to do instead. Lines under Judgment have no check.
+
 ---
 
 ## TypeScript
 
-- Always use strict mode
-- No `any` — use `unknown` + type narrowing, or define the proper type
-- Prefer `interface` for object shapes; use `type` for unions, intersections, and aliases
-- No non-null assertions (`!`) — use optional chaining or type guards
-- Explicit return types on all exported functions
-- No `@ts-ignore` or `@ts-expect-error` — fix the underlying type issue
+- Strict mode [SLOP010]
+- No `any` [@typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment]
+- `interface` for object shapes; `type` for unions, intersections and aliases [@typescript-eslint/consistent-type-definitions]
+- No non-null assertions (`!`) [@typescript-eslint/no-non-null-assertion]
+- Explicit types on exported functions [@typescript-eslint/explicit-module-boundary-types]
+- No `@ts-ignore` or `@ts-expect-error` [@typescript-eslint/ban-ts-comment]
 
 ## Imports
 
-- Use tsconfig path aliases (`@components/`, `@lib/`, `@hooks/`, `@utils/`, etc.) over relative paths wherever the alias exists
-- Import directly from the source file — no barrel re-exports (`index.ts`) that obscure origins
-- Group imports: external packages → internal aliases → relative (if unavoidable)
+- tsconfig path aliases over relative paths [keg/prefer-path-alias]
+- No barrel re-exports [keg/no-barrel-reexport]
+- Order: packages, aliases, relative [import-x/order]
 
 ## Functions & Components
 
-- Small, single-responsibility functions — if a function is doing two things, split it
-- Functional React components only — no class components
-- Names explain intent, not implementation: `getUserById` not `fetchData`, `isEligible` not `check`
-- No magic numbers or strings — extract to named constants at the top of the file or a constants module
-- Early returns over nested conditionals
+- Small functions [max-lines-per-function, complexity, max-params]
+- No React class components [no-restricted-syntax]
+- No filler names such as `data`, `check`, `fetchData` [keg/no-vague-name]
+- No magic numbers or repeated strings [@typescript-eslint/no-magic-numbers, keg/no-repeated-string]
+- Early returns; at most 2 levels of nesting [no-else-return, no-lonely-if, max-depth, max-nested-callbacks]
+- No reassigned parameters [no-param-reassign]
+- No nested ternaries, bitwise operators or comma sequences [no-nested-ternary, no-bitwise, no-sequences]
+- No oversized, self-importing or cyclic files [max-lines, import-x/no-self-import, import-x/no-cycle]
+- A repo's restricted APIs go through their named replacement [keg/restricted-api]
 
 ## Error Handling
 
-- Use try/catch for async — never let errors silently disappear
-- Surface errors at the boundary where the user or caller can act on them
-- Type thrown errors where possible; at minimum log with context before re-throwing
+- No floating promises, no empty or swallowed catch [@typescript-eslint/no-floating-promises, @typescript-eslint/no-misused-promises, no-empty, keg/no-swallowed-catch]
+- Throw `Error` objects and keep the cause [@typescript-eslint/only-throw-error, preserve-caught-error]
 
-## Testing
+## Python
 
-These rules apply to every project. Tests are code that must be maintained; keep the suite small enough to read and trust.
+The same conventions, set in `slopkit/ruff.toml` (vendored to `tools/slopkit/ruff.toml`):
 
-- **Test behaviour through public interfaces** — exercise exported functions, endpoints, CLI commands or rendered UI, not private helpers or internal state
-- **One test per behaviour or branch** — no duplicates; if two tests fail for the same reason, keep one
-- **Table-driven over copy-paste** — when cases differ only in inputs and expected outputs, use one parameterised test
-- **No tests for trivial, framework or constant code** — skip getters, re-exports, config objects, constants, and behaviour the framework or library already guarantees
-- **Regression tests name the bug they guard** — the test name or a short comment says which bug or incident it prevents
-- **New tests must fail without the change they cover** — check this before keeping a test; a test that passes either way guards nothing
-- **Security, regression and contract tests are never cut casually** — removing one needs a stated reason, such as the guarded code being deleted
-- **Review suite size when adding many tests** — if a change adds many tests, check for overlap and trim to the behaviours that matter before committing
+- Type annotations, no `Any` [ANN001, ANN201, ANN401]
+- No bare, blind or swallowed `except`; keep the cause [E722, BLE001, S110, B904]
+- Small, flat functions; no magic numbers [C901, PLR0913, PLR0915, PLR1702, PLR2004]
+- Absolute imports [TID252]
 
-## Agent-Friendly Patterns
+## Judgment
 
-These rules exist so code can be understood and extended without reading the full file:
-
-- **Explicit state** — mutations and side effects should be obvious from the call site
-- **No clever tricks** — if it requires a comment to explain, rewrite it
-- **One concept per file** — a file that imports from itself or has unrelated exports should be split
-- **Flat over nested** — max 2 levels of nesting before extracting a function
-- **Consistent patterns** — if the codebase does X one way, do it that way; don't introduce a new pattern without a strong reason
-
-## Session Size
-
-Long chats re-read their whole context on every call, so keep them small:
-
-- **One topic per chat** — start a new chat for a new topic; Workbench tickets, documents and memories carry the state
-- **Progress goes on the ticket** — a working session records progress on its ticket and messages the coordinator once, when done or blocked
-- **Fresh over long** — prefer a fresh session with a short brief over reusing a very long one
+- **One responsibility per function** — if it does two things, split it
+- **Names explain intent, not implementation** — `getUserById`, `isEligible`
+- **Surface errors at the boundary** where the user or caller can act on them; log with context before re-throwing
+- **Explicit state** — mutations and side effects are obvious from the call site
+- **No clever tricks** — if it needs a comment to explain, rewrite it
+- **One concept per file** — split unrelated exports
+- **Consistent patterns** — do X the way the codebase does; no new pattern without a strong reason
+- **Tests**: through public interfaces; one per behaviour or branch; table-driven when only inputs differ; none for trivial, framework or constant code; regression tests name their bug; a new test must fail without its change; security, regression and contract tests are cut only with a stated reason; trim overlap when adding many
+- **Sessions**: one topic per chat; progress goes on the ticket, with one message to the coordinator when done or blocked; a fresh session with a short brief over a very long one

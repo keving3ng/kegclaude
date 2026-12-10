@@ -1,0 +1,252 @@
+{
+  "description": "Each bullet in kegclaude/conventions.md, and the checks that enforce it or 'judgment (prose)'. `line` is the start of the bullet text. conventions.md cites the checks in brackets; `checks` here may list more (the full set behind the bullet). tests/test_conventions.py keeps this in step with conventions.md and with the rules kegConfig and ruff.toml enable.",
+  "planned": {},
+  "conventions": [
+    {
+      "section": "TypeScript",
+      "line": "Strict mode",
+      "checks": [
+        "SLOP010"
+      ]
+    },
+    {
+      "section": "TypeScript",
+      "line": "No `any`",
+      "checks": [
+        "@typescript-eslint/no-explicit-any",
+        "@typescript-eslint/no-unsafe-assignment",
+        "@typescript-eslint/no-unsafe-call",
+        "@typescript-eslint/no-unsafe-member-access",
+        "@typescript-eslint/no-unsafe-return",
+        "@typescript-eslint/no-unsafe-argument"
+      ]
+    },
+    {
+      "section": "TypeScript",
+      "line": "`interface` for object shapes; `type` for unions, intersections and aliases",
+      "checks": [
+        "@typescript-eslint/consistent-type-definitions"
+      ]
+    },
+    {
+      "section": "TypeScript",
+      "line": "No non-null assertions (`!`)",
+      "checks": [
+        "@typescript-eslint/no-non-null-assertion"
+      ]
+    },
+    {
+      "section": "TypeScript",
+      "line": "Explicit types on exported functions",
+      "checks": [
+        "@typescript-eslint/explicit-module-boundary-types"
+      ]
+    },
+    {
+      "section": "TypeScript",
+      "line": "No `@ts-ignore` or `@ts-expect-error`",
+      "checks": [
+        "@typescript-eslint/ban-ts-comment"
+      ]
+    },
+    {
+      "section": "Imports",
+      "line": "tsconfig path aliases over relative paths",
+      "checks": [
+        "keg/prefer-path-alias"
+      ]
+    },
+    {
+      "section": "Imports",
+      "line": "No barrel re-exports",
+      "checks": [
+        "keg/no-barrel-reexport"
+      ]
+    },
+    {
+      "section": "Imports",
+      "line": "Order: packages, aliases, relative",
+      "checks": [
+        "import-x/order"
+      ]
+    },
+    {
+      "section": "Functions & Components",
+      "line": "Small functions",
+      "checks": [
+        "max-lines-per-function",
+        "complexity",
+        "max-params"
+      ],
+      "note": "Size limits are a proxy; whether a function does one thing is the Judgment line 'One responsibility per function'."
+    },
+    {
+      "section": "Functions & Components",
+      "line": "No React class components",
+      "checks": [
+        "no-restricted-syntax"
+      ]
+    },
+    {
+      "section": "Functions & Components",
+      "line": "No filler names such as `data`, `check`, `fetchData`",
+      "checks": [
+        "keg/no-vague-name"
+      ],
+      "note": "Only a short list of vague names is banned, and only for names the author chose (not property keys); the rest is the Judgment line 'Names explain intent'."
+    },
+    {
+      "section": "Functions & Components",
+      "line": "No magic numbers or repeated strings",
+      "checks": [
+        "@typescript-eslint/no-magic-numbers",
+        "keg/no-repeated-string"
+      ]
+    },
+    {
+      "section": "Functions & Components",
+      "line": "Early returns; at most 2 levels of nesting",
+      "checks": [
+        "no-else-return",
+        "no-lonely-if",
+        "max-depth",
+        "max-nested-callbacks"
+      ]
+    },
+    {
+      "section": "Functions & Components",
+      "line": "No reassigned parameters",
+      "checks": [
+        "no-param-reassign"
+      ]
+    },
+    {
+      "section": "Functions & Components",
+      "line": "No nested ternaries, bitwise operators or comma sequences",
+      "checks": [
+        "no-nested-ternary",
+        "no-bitwise",
+        "no-sequences"
+      ]
+    },
+    {
+      "section": "Functions & Components",
+      "line": "No oversized, self-importing or cyclic files",
+      "checks": [
+        "max-lines",
+        "import-x/no-self-import",
+        "import-x/no-cycle"
+      ]
+    },
+    {
+      "section": "Functions & Components",
+      "line": "A repo's restricted APIs go through their named replacement",
+      "checks": [
+        "keg/restricted-api"
+      ],
+      "note": "Each restricted_apis entry in slop.config.json is one pattern turned into a check."
+    },
+    {
+      "section": "Error Handling",
+      "line": "No floating promises, no empty or swallowed catch",
+      "checks": [
+        "@typescript-eslint/no-floating-promises",
+        "@typescript-eslint/no-misused-promises",
+        "no-empty",
+        "keg/no-swallowed-catch"
+      ]
+    },
+    {
+      "section": "Error Handling",
+      "line": "Throw `Error` objects and keep the cause",
+      "checks": [
+        "@typescript-eslint/only-throw-error",
+        "preserve-caught-error"
+      ]
+    },
+    {
+      "section": "Python",
+      "line": "Type annotations, no `Any`",
+      "checks": [
+        "ANN001",
+        "ANN201",
+        "ANN401"
+      ]
+    },
+    {
+      "section": "Python",
+      "line": "No bare, blind or swallowed `except`; keep the cause",
+      "checks": [
+        "E722",
+        "BLE001",
+        "S110",
+        "B904",
+        "S112",
+        "TRY203"
+      ]
+    },
+    {
+      "section": "Python",
+      "line": "Small, flat functions; no magic numbers",
+      "checks": [
+        "C901",
+        "PLR0913",
+        "PLR0915",
+        "PLR1702",
+        "PLR2004"
+      ]
+    },
+    {
+      "section": "Python",
+      "line": "Absolute imports",
+      "checks": [
+        "TID252"
+      ]
+    },
+    {
+      "section": "Judgment",
+      "line": "One responsibility per function",
+      "judgment": "judgment (prose)"
+    },
+    {
+      "section": "Judgment",
+      "line": "Names explain intent, not implementation",
+      "judgment": "judgment (prose)"
+    },
+    {
+      "section": "Judgment",
+      "line": "Surface errors at the boundary",
+      "judgment": "judgment (prose)"
+    },
+    {
+      "section": "Judgment",
+      "line": "Explicit state",
+      "judgment": "judgment (prose)"
+    },
+    {
+      "section": "Judgment",
+      "line": "No clever tricks",
+      "judgment": "judgment (prose)"
+    },
+    {
+      "section": "Judgment",
+      "line": "One concept per file",
+      "judgment": "judgment (prose)"
+    },
+    {
+      "section": "Judgment",
+      "line": "Consistent patterns",
+      "judgment": "judgment (prose)"
+    },
+    {
+      "section": "Judgment",
+      "line": "Tests",
+      "judgment": "judgment (prose)"
+    },
+    {
+      "section": "Judgment",
+      "line": "Sessions",
+      "judgment": "judgment (prose)"
+    }
+  ]
+}

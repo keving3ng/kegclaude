@@ -5,5 +5,6 @@
   "timers": { "allow": [], "use_instead": "the repo's scheduler or retry module (name it here)" },
   "layers": [],
   "unassigned_files": "off",
-  "restricted_apis": []
+  "restricted_apis": [],
+  "proof": { "tests": [{ "name": "unit", "command": "REPLACE with the repo's test command, for example npm test" }] }
 }

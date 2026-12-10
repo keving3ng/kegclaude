@@ -1,0 +1,89 @@
+{
+  "description": "Which comment texts hold a shortcut marker (SLOP001, keg/comment-ticket), and the marker as written. eslint/rules/markers.js and sloplib/markers.py must both give these verdicts. Whether the comment also holds a ticket id is ticket-cases.json. The word \"temporary\" is not a marker: it is ordinary prose (\"temporary outputs\"); \"temporarily\" still is.",
+  "cases": [
+    {
+      "text": " TODO: handle UTF-8 input",
+      "marker": "TODO"
+    },
+    {
+      "text": " fixme later",
+      "marker": "fixme"
+    },
+    {
+      "text": " HACK around SHA-256 ",
+      "marker": "HACK"
+    },
+    {
+      "text": " XXX",
+      "marker": "XXX"
+    },
+    {
+      "text": " todo: tidy this",
+      "marker": "todo"
+    },
+    {
+      "text": " Todo (later): tidy",
+      "marker": "Todo"
+    },
+    {
+      "text": " hack(me): skip the cache",
+      "marker": "hack"
+    },
+    {
+      "text": " good enough for now",
+      "marker": "for now"
+    },
+    {
+      "text": " temporarily off",
+      "marker": "temporarily"
+    },
+    {
+      "text": " workaround",
+      "marker": "workaround"
+    },
+    {
+      "text": " stopgap until the API lands",
+      "marker": "stopgap"
+    },
+    {
+      "text": " quick fix",
+      "marker": "quick fix"
+    },
+    {
+      "text": " Parses the header and returns the byte length.",
+      "marker": null
+    },
+    {
+      "text": " The todo list page renders here.",
+      "marker": null
+    },
+    {
+      "text": " hackathon notes, todos and mastodon",
+      "marker": null
+    },
+    {
+      "text": " before now, forever nowhere",
+      "marker": null
+    },
+    {
+      "text": "",
+      "marker": null
+    },
+    {
+      "text": " Prune old agent transcripts, scratch files, and temporary outputs.",
+      "marker": null
+    },
+    {
+      "text": " A semi-temporary bot per prototype.",
+      "marker": null
+    },
+    {
+      "text": " Temporary flag",
+      "marker": null
+    },
+    {
+      "text": " temporarily off",
+      "marker": "temporarily"
+    }
+  ]
+}

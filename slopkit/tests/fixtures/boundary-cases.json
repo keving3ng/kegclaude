@@ -1,0 +1,324 @@
+{
+  "description": "Layer and restricted-API semantics of slop.config.json. Every implementation (eslint/rules/boundaries.js, the Python checkers) must give these verdicts. A file belongs to the first layer whose `files` matches. An import target is a repo-relative path without extension, or a directory; it belongs to the first layer that matches the target, the target plus a source extension, or its index file. Verdicts: allowed (same layer or listed in may_import), denied, unassigned (file or target in no layer; a package import has target null). Layer globs match without regard to letter case, because src/Web and src/web are the same directory on macOS and Windows; only_in and timers.allow stay exact.",
+  "layers": [
+    {
+      "name": "shared",
+      "files": "src/shared/**",
+      "may_import": []
+    },
+    {
+      "name": "http",
+      "files": [
+        "src/http/**",
+        "src/client.ts"
+      ],
+      "may_import": [
+        "shared"
+      ]
+    },
+    {
+      "name": "web",
+      "files": "src/web/**",
+      "may_import": [
+        "shared",
+        "http"
+      ]
+    },
+    {
+      "name": "coordinator",
+      "files": "src/coordinator/**",
+      "may_import": [
+        "shared"
+      ]
+    },
+    {
+      "name": "entry",
+      "files": "src/*.ts",
+      "may_import": [
+        "web",
+        "coordinator",
+        "shared",
+        "http"
+      ]
+    }
+  ],
+  "aliases": [
+    {
+      "pattern": "@/*",
+      "target": "src/*"
+    },
+    {
+      "pattern": "@shared/*",
+      "target": "src/shared/*"
+    },
+    {
+      "pattern": "@config",
+      "target": "src/shared/config"
+    }
+  ],
+  "layer_of": [
+    {
+      "path": "src/web/pages/home.ts",
+      "layer": "web"
+    },
+    {
+      "path": "src/shared/types.ts",
+      "layer": "shared"
+    },
+    {
+      "path": "src/client.ts",
+      "layer": "http"
+    },
+    {
+      "path": "src/main.ts",
+      "layer": "entry"
+    },
+    {
+      "path": "src/webhooks/a.ts",
+      "layer": null
+    },
+    {
+      "path": "scripts/build.ts",
+      "layer": null
+    },
+    {
+      "path": "src/Web/pages/home.ts",
+      "layer": "web"
+    },
+    {
+      "path": "SRC/COORDINATOR/queue.ts",
+      "layer": "coordinator"
+    }
+  ],
+  "resolve_import": [
+    {
+      "from": "src/web/pages/home.ts",
+      "specifier": "./nav",
+      "target": "src/web/pages/nav"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "specifier": "../../shared/types",
+      "target": "src/shared/types"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "specifier": "../../coordinator/queue.js",
+      "target": "src/coordinator/queue.js"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "specifier": "..",
+      "target": "src/web"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "specifier": "@shared/types",
+      "target": "src/shared/types"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "specifier": "@/coordinator/queue",
+      "target": "src/coordinator/queue"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "specifier": "@config",
+      "target": "src/shared/config"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "specifier": "@configuration",
+      "target": null
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "specifier": "react",
+      "target": null
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "specifier": "node:fs",
+      "target": null
+    },
+    {
+      "from": "src/main.ts",
+      "specifier": "../../elsewhere/file",
+      "target": null
+    }
+  ],
+  "import_verdicts": [
+    {
+      "from": "src/web/pages/home.ts",
+      "target": "src/web/pages/nav",
+      "verdict": "allowed"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "target": "src/shared/types",
+      "verdict": "allowed"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "target": "src/client",
+      "verdict": "allowed"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "target": "src/coordinator/queue",
+      "verdict": "denied"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "target": "src/coordinator/queue.js",
+      "verdict": "denied"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "target": "src/coordinator",
+      "verdict": "denied"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "target": "src/main",
+      "verdict": "denied"
+    },
+    {
+      "from": "src/shared/types.ts",
+      "target": "src/web/pages/home",
+      "verdict": "denied"
+    },
+    {
+      "from": "src/main.ts",
+      "target": "src/coordinator/queue",
+      "verdict": "allowed"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "target": "src/webhooks/a",
+      "verdict": "unassigned"
+    },
+    {
+      "from": "src/webhooks/a.ts",
+      "target": "src/coordinator/queue",
+      "verdict": "unassigned"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "target": null,
+      "verdict": "unassigned"
+    },
+    {
+      "from": "src/web/pages/home.ts",
+      "target": "src/Coordinator/queue",
+      "verdict": "denied"
+    },
+    {
+      "from": "src/Web/pages/home.ts",
+      "target": "src/coordinator/Queue.JS",
+      "verdict": "denied"
+    }
+  ],
+  "alias_for": [
+    {
+      "target": "src/shared/types",
+      "alias": "@shared/types"
+    },
+    {
+      "target": "src/shared/config",
+      "alias": "@config"
+    },
+    {
+      "target": "src/web/pages/nav",
+      "alias": "@/web/pages/nav"
+    },
+    {
+      "target": "scripts/build",
+      "alias": null
+    }
+  ],
+  "restricted_apis": [
+    {
+      "id": "raw-docker",
+      "match": "node:child_process",
+      "only_in": [
+        "src/proc/**"
+      ],
+      "use_instead": "runCommand() in src/proc/run.ts",
+      "ticket": "BULLPEN-123"
+    },
+    {
+      "id": "raw-env",
+      "match": "process.env",
+      "only_in": [
+        "src/config.ts"
+      ],
+      "use_instead": "readConfig() in src/config.ts",
+      "ticket": "BULLPEN-124"
+    }
+  ],
+  "module_matches": [
+    {
+      "match": "node:child_process",
+      "source": "node:child_process",
+      "matches": true
+    },
+    {
+      "match": "node:child_process",
+      "source": "child_process",
+      "matches": true
+    },
+    {
+      "match": "child_process",
+      "source": "node:child_process",
+      "matches": true
+    },
+    {
+      "match": "lodash",
+      "source": "lodash/merge",
+      "matches": true
+    },
+    {
+      "match": "lodash",
+      "source": "lodash-es",
+      "matches": false
+    },
+    {
+      "match": "node:child_process",
+      "source": "node:fs",
+      "matches": false
+    }
+  ],
+  "allowed_here": [
+    {
+      "id": "raw-docker",
+      "file": "src/proc/run.ts",
+      "allowed": true
+    },
+    {
+      "id": "raw-docker",
+      "file": "src/proc/deep/spawn.ts",
+      "allowed": true
+    },
+    {
+      "id": "raw-docker",
+      "file": "src/web/pages/home.ts",
+      "allowed": false
+    },
+    {
+      "id": "raw-env",
+      "file": "src/config.ts",
+      "allowed": true
+    },
+    {
+      "id": "raw-env",
+      "file": "src/config.test.ts",
+      "allowed": false
+    },
+    {
+      "id": "raw-docker",
+      "file": "src/Proc/run.ts",
+      "allowed": false
+    }
+  ]
+}
