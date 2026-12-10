@@ -251,6 +251,18 @@ class RatchetBypassTest(FixtureRepoCase):
                 self.assertEqual(checked.returncode, 1)
                 self.assertIn(expected, checked.stdout)
 
+    def test_a_changed_gitignore_fails_against_the_base_AGENTCONFIG_32(self) -> None:
+        self.init_baseline_on_main()
+        self.git("checkout", "-q", "-b", "work")
+        for path in (".gitignore", "src/.gitignore", ".ignore", "src/.ignore", ".rgignore", "src/.RgIgnore", "py/.GitIgnore"):
+            with self.subTest(path):
+                self.write(path, f"# {path}\n")
+                self.commit(f"edit {path}")
+                checked = self.slop("check", "--base", "main")
+                self.assertEqual(checked.returncode, 1)
+                self.assertIn(f"lint config {path} changed", checked.stdout)
+                self.assertNotIn("nested lint config", checked.stdout)
+
     def test_a_hand_edited_vendored_kit_fails_against_the_base(self) -> None:
         self.init_baseline_on_main()
         self.write("tools/slopkit/sloplib/__init__.py", "EDITED = True\n")
@@ -369,6 +381,15 @@ class BaseBranchTest(FixtureRepoCase):
         self.set_count("src/new.ts", "fake/bang", 1)
         self.commit("new entry by hand")
         self.assertEqual(self.slop("check", "--base", "main").returncode, 1)
+
+    def test_a_count_for_a_rule_missing_from_the_base_rules_fails_AGENTCONFIG_32(self) -> None:
+        self.write("fake-eslint-rules.json", json.dumps(["fake/any", "fake/bang", "fake/new"]))
+        self.write("src/a.ts", NEW_ANY * 2 + "// VIOLATION fake/new\n")
+        self.assertEqual(self.slop("baseline", "--add-rule", "fake/new").returncode, 0)
+        self.commit("enable fake/new without a kit upgrade")
+        checked = self.slop("check", "--base", "main")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("src/a.ts: fake/new is 1", checked.stdout)
 
     def test_a_rename_with_the_same_totals_passes(self) -> None:
         self.git("mv", "src/a.ts", "src/renamed.ts")
