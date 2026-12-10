@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,8 @@ SEVERITY_OFF = (0, "off")
 LINT_FLAGS = ("--format", "json", "--no-inline-config")
 # Everything after this is a path, even if a path in slop.config.json were to look like an option.
 END_OF_OPTIONS = "--"
+# Node's message when eslint.config.js imports a package that node_modules does not have.
+MISSING_PACKAGE = re.compile(r"Cannot find (?:package|module) '([^']+)'")
 
 
 def install_command(versions: dict[str, Any]) -> str:
@@ -31,6 +34,17 @@ def binary(root: Path, versions: dict[str, Any]) -> str:
     if not path.is_file():
         raise ToolError(f"eslint is not installed in {root}. Run `npm ci`, or add it: {install_command(versions)}")
     return str(path)
+
+
+def _run_for_json(arguments: list[str], root: Path, versions: dict[str, Any]) -> object:
+    """Run eslint. A config that cannot import one of the kit's packages becomes the command that installs them."""
+    try:
+        return run_for_json([binary(root, versions), *arguments], root, NAME)
+    except ToolError as error:
+        missing = MISSING_PACKAGE.search(str(error))
+        if missing is None:
+            raise
+        raise ToolError(f"{missing.group(1)} is not installed in {root}. Run: {install_command(versions)}") from error
 
 
 def _rule_id(message: dict[str, Any]) -> str:
@@ -48,7 +62,7 @@ def _file_findings(root: Path, result: dict[str, Any]) -> list[Finding]:
 
 
 def lint(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) -> list[Finding]:
-    results = run_for_json([binary(root, versions), *LINT_FLAGS, END_OF_OPTIONS, *paths], root, NAME)
+    results = _run_for_json([*LINT_FLAGS, END_OF_OPTIONS, *paths], root, versions)
     if not isinstance(results, list):
         raise ToolError("eslint printed JSON that is not a list of file results")
     return [finding for result in results for finding in _file_findings(root, result)]
@@ -64,7 +78,7 @@ def enabled_rules(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) 
     enabled = set(RUNNER_RULES)
     for path in paths:
         probe = str(Path(path) / PROBE_FILE_NAME)
-        printed = run_for_json([binary(root, versions), "--print-config", probe], root, NAME)
+        printed = _run_for_json(["--print-config", probe], root, versions)
         rules = printed.get("rules", {}) if isinstance(printed, dict) else {}
         enabled.update(rule for rule, setting in rules.items() if _is_enabled(setting))
     return enabled

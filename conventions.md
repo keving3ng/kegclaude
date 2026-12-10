@@ -26,7 +26,7 @@ Ids in brackets are checks run by `tools/slopkit/slop.py check`; its output says
 
 - Small functions [max-lines-per-function, complexity, max-params]
 - No React class components [no-restricted-syntax]
-- No filler names such as `data`, `check`, `fetchData` [id-denylist]
+- No filler names such as `data`, `check`, `fetchData` [keg/no-vague-name]
 - No magic numbers or repeated strings [@typescript-eslint/no-magic-numbers, keg/no-repeated-string]
 - Early returns; at most 2 levels of nesting [no-else-return, no-lonely-if, max-depth, max-nested-callbacks]
 - No reassigned parameters [no-param-reassign]

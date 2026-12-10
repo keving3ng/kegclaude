@@ -34,7 +34,7 @@ class EveryRuleHasGuidanceTest(unittest.TestCase):
     def test_the_tools_report_a_plausible_rule_set(self) -> None:
         self.assertIn("@typescript-eslint/no-explicit-any", self.eslint)
         self.assertIn("keg/import-boundary", self.eslint)
-        self.assertLessEqual({"F401", "ANN001", "PLR1702", "TRY400", "ERA001"}, self.ruff)
+        self.assertLessEqual({"F401", "ANN001", "PLR1702", "TRY203", "ERA001"}, self.ruff)
 
     def test_every_enabled_rule_has_an_entry(self) -> None:
         enabled = self.eslint | self.ruff | RUNNER_RULES

@@ -29,11 +29,16 @@ def eslint_rules() -> set[str]:
     return enabled | set(eslint_tool.RUNNER_RULES)
 
 
-def ruff_rules(repo: Path) -> set[str]:
-    """Rules the kit's ruff.toml enables for a repo whose ruff.toml extends it, through the real ruff."""
+def ruff_repo(repo: Path) -> Path:
+    """A repo whose ruff.toml extends the kit's, with an empty package at pkg/."""
     (repo / "tools/slopkit").mkdir(parents=True)
     (repo / "pkg").mkdir()
     shutil.copyfile(KIT_DIR / "ruff.toml", repo / "tools/slopkit/ruff.toml")
     shutil.copyfile(KIT_DIR / "templates/repo-ruff.toml", repo / "ruff.toml")
     (repo / "pkg/module.py").write_text("", encoding="utf-8")
-    return ruff_tool.enabled_rules(repo, ("pkg",), VERSIONS)
+    return repo
+
+
+def ruff_rules(repo: Path) -> set[str]:
+    """Rules the kit's ruff.toml enables for a repo whose ruff.toml extends it, through the real ruff."""
+    return ruff_tool.enabled_rules(ruff_repo(repo), ("pkg",), VERSIONS)

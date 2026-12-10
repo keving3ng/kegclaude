@@ -15,11 +15,19 @@ select = [
     "ANN001", "ANN201", "ANN401",   # typed arguments and public return types, no Any
     "PGH003", "PGH004", "RUF100",   # no blanket or unused suppressions
     "PLR2004",              # magic numbers
-    "BLE001", "E722", "S110", "S112", "B904", "TRY203", "TRY400",   # no swallowed or blind excepts, keep the cause
+    "BLE001", "E722", "S110", "S112", "B904", "TRY203",   # no swallowed or blind excepts, keep the cause
     "C901", "PLR0913", "PLR0915", "PLR1702",   # size and nesting, limits below
     "TID252",               # absolute imports
     "ERA001",               # commented-out code
 ]
+# Left out after the dry runs on real repos (AGENTCONFIG-31):
+# RUF001 to RUF003 report an en dash or other typographic character in user-facing text as a mistake.
+# TRY400 (log with the traceback) is not selected: workbench and botkit keep tracebacks out of logs on purpose.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[lint.pep8-naming]
+# http.server finds a handler method by the name do_<HTTP METHOD>.
+extend-ignore-names = ["do_[A-Z]*"]
 
 [lint.mccabe]
 max-complexity = 10

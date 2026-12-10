@@ -17,8 +17,6 @@ import { kegPlugin } from "./rules/index.js";
 const TS_EXTENSIONS = "{ts,tsx,mts,cts}";
 const IGNORED = ["**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "tools/slopkit/**"];
 const TEST_DIRECTORY_NAMES = ["test", "tests"];
-// id-denylist bans `process` as a name for your own code. Declaring the Node global keeps `process.env` legal.
-const GLOBALS_THAT_SHARE_A_BANNED_NAME = { process: "readonly" };
 
 function sourceGlobs(tsPaths) {
   return tsPaths.map((tsPath) => `${tsPath}/**/*.${TS_EXTENSIONS}`);
@@ -44,7 +42,6 @@ function typescriptBlock(repo) {
     extends: [tseslint.configs.strictTypeChecked],
     plugins: { "import-x": importX, keg: kegPlugin },
     languageOptions: {
-      globals: GLOBALS_THAT_SHARE_A_BANNED_NAME,
       parserOptions: { projectService: true, tsconfigRootDir: repo.root },
     },
     settings: {

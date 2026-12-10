@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -25,6 +26,32 @@ CONFIG_NAME = "slop.config.json"
 ESLINT_CONFIG_NAME = "eslint.config.js"
 RUFF_CONFIG_NAME = "ruff.toml"
 RUFF_TEMPLATE_NAME = "repo-ruff.toml"
+DOT_RUFF_CONFIG_NAME = ".ruff.toml"
+PYPROJECT_NAME = "pyproject.toml"
+PYPROJECT_RUFF_TABLE = re.compile(r"^\[tool\.ruff[.\]]", re.MULTILINE)
+OTHER_ESLINT_CONFIG = re.compile(r"eslint\.config\.(mjs|cjs|ts|mts|cts)|\.eslintrc(\..+)?")
+KIT_ESLINT_IMPORT = "tools/slopkit/eslint"
+KIT_RUFF_EXTEND = "tools/slopkit/ruff.toml"
+OWN_ESLINT_NOTE = (
+    "eslint.config.js does not use the kit: it was left as it is. Make it export kegConfig "
+    "(see slopkit/templates/eslint.config.js); rules the kit does not have go in a block after it."
+)
+OWN_RUFF_NOTE = (
+    'ruff.toml does not use the kit: it was left as it is. Make its first line: extend = "tools/slopkit/ruff.toml"'
+)
+KEPT_ESLINT_NOTE = (
+    "kept {name}: eslint.config.js was not created, because ESLint reads one config file. "
+    "Rename {name} to eslint.config.js and make it export kegConfig (see tools/slopkit/eslint/index.js); "
+    "rules the kit does not have go in a block after it."
+)
+KEPT_RUFF_NOTE = (
+    "kept .ruff.toml: ruff.toml was not created, because ruff reads one config file. "
+    'Rename it to ruff.toml and make its first line: extend = "tools/slopkit/ruff.toml"'
+)
+PYPROJECT_RUFF_NOTE = (
+    "pyproject.toml has [tool.ruff] settings that ruff no longer reads, because ruff.toml comes first. "
+    "Move the ones the repo still needs into ruff.toml below the extend line, then delete that section."
+)
 EXIT_OK = 0
 EXIT_PROBLEMS = 1
 
@@ -77,14 +104,51 @@ def seed_template(repo: Path, template_name: str, name: str) -> str | None:
     return name
 
 
-def seed_repo_files(repo: Path, want_ts: bool, want_py: bool) -> list[str]:
-    """Create repo-owned files that do not exist yet. Existing files are never overwritten."""
-    created = [seed_config(repo, want_ts, want_py)]
+def uses_kit(config: Path, marker: str) -> bool:
+    """Whether a repo-owned lint config points at the vendored kit."""
+    return marker in config.read_text(encoding="utf-8")
+
+
+def other_eslint_config(repo: Path) -> str | None:
+    """The repo's own ESLint config under another name, if it has one. ESLint reads a single config file."""
+    names = sorted(entry.name for entry in repo.iterdir() if OTHER_ESLINT_CONFIG.fullmatch(entry.name))
+    return names[0] if names else None
+
+
+def seed_eslint_config(repo: Path) -> tuple[str | None, str | None]:
+    """(file created, note for the person). An existing config under another name is never shadowed."""
+    other = other_eslint_config(repo)
+    if other is not None:
+        return None, KEPT_ESLINT_NOTE.format(name=other)
+    created = seed_template(repo, ESLINT_CONFIG_NAME, ESLINT_CONFIG_NAME)
+    return created, None if uses_kit(repo / ESLINT_CONFIG_NAME, KIT_ESLINT_IMPORT) else OWN_ESLINT_NOTE
+
+
+def has_pyproject_ruff_settings(repo: Path) -> bool:
+    pyproject = repo / PYPROJECT_NAME
+    return pyproject.is_file() and PYPROJECT_RUFF_TABLE.search(pyproject.read_text(encoding="utf-8")) is not None
+
+
+def seed_ruff_config(repo: Path) -> tuple[str | None, str | None]:
+    """(file created, note for the person). Ruff reads .ruff.toml, then ruff.toml, then pyproject.toml: one only."""
+    if (repo / DOT_RUFF_CONFIG_NAME).exists():
+        return None, KEPT_RUFF_NOTE
+    created = seed_template(repo, RUFF_TEMPLATE_NAME, RUFF_CONFIG_NAME)
+    if not uses_kit(repo / RUFF_CONFIG_NAME, KIT_RUFF_EXTEND):
+        return created, OWN_RUFF_NOTE
+    return created, PYPROJECT_RUFF_NOTE if has_pyproject_ruff_settings(repo) else None
+
+
+def seed_repo_files(repo: Path, want_ts: bool, want_py: bool) -> tuple[list[str], list[str]]:
+    """Create repo-owned files that do not exist yet; never overwrite one. Returns (created files, notes)."""
+    seeded = [(seed_config(repo, want_ts, want_py), None)]
     if want_ts:
-        created.append(seed_template(repo, ESLINT_CONFIG_NAME, ESLINT_CONFIG_NAME))
+        seeded.append(seed_eslint_config(repo))
     if want_py:
-        created.append(seed_template(repo, RUFF_TEMPLATE_NAME, RUFF_CONFIG_NAME))
-    return [name for name in created if name is not None]
+        seeded.append(seed_ruff_config(repo))
+    created = [name for name, _ in seeded if name is not None]
+    notes = [note for _, note in seeded if note is not None]
+    return created, notes
 
 
 def sync_repo(repo: Path, want_ts: bool, want_py: bool) -> list[str]:
@@ -93,10 +157,10 @@ def sync_repo(repo: Path, want_ts: bool, want_py: bool) -> list[str]:
     destination = repo / VENDORED_DESTINATION
     copy_kit(destination)
     written = manifest.write_manifest(destination)
-    created = seed_repo_files(repo, want_ts, want_py)
+    created, notes = seed_repo_files(repo, want_ts, want_py)
     lines = [f"synced kit {written['kit_version']} to {destination} ({len(written['files'])} files)"]
     lines.extend(f"created {name} (repo-owned, edit it)" for name in created)
-    return lines
+    return lines + notes
 
 
 def drift_status(repo: Path) -> str | None:

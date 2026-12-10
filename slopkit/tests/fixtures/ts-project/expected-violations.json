@@ -11,6 +11,9 @@
   "src/violations/bitwise.ts": [
     "no-bitwise"
   ],
+  "src/violations/boolean-in-template.ts": [
+    "@typescript-eslint/restrict-template-expressions"
+  ],
   "src/violations/class-component.ts": [
     "no-restricted-syntax"
   ],
@@ -128,6 +131,6 @@
     "@typescript-eslint/no-unsafe-return"
   ],
   "src/violations/vague-name.ts": [
-    "id-denylist"
+    "keg/no-vague-name"
   ]
 }

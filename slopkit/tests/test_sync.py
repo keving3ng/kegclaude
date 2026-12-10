@@ -61,6 +61,56 @@ class SyncTest(SyncedRepoCase):
         self.assertFalse((self.vendored / "stale.py").exists())
 
 
+class ExistingLintConfigTest(unittest.TestCase):
+    """A repo that already has lint config: sync must not add a second file that silently takes over."""
+
+    def synced(self, files: dict[str, str]) -> tuple[Path, str]:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        repo = Path(temporary.name)
+        for name, text in files.items():
+            (repo / name).write_text(text, encoding="utf-8")
+        done = run(SYNC, "sync", str(repo), "--ts", "--py")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return repo, done.stdout
+
+    def test_another_eslint_config_is_kept_and_no_second_one_is_created(self) -> None:
+        for name in ("eslint.config.mjs", "eslint.config.ts", ".eslintrc.json"):
+            with self.subTest(name):
+                repo, printed = self.synced({name: "// the repo's own rules\n"})
+                self.assertFalse((repo / "eslint.config.js").exists())
+                self.assertIn(f"kept {name}: eslint.config.js was not created", printed)
+
+    def test_a_dot_ruff_toml_is_kept_and_no_ruff_toml_is_created(self) -> None:
+        repo, printed = self.synced({".ruff.toml": "line-length = 100\n"})
+        self.assertFalse((repo / "ruff.toml").exists())
+        self.assertIn("kept .ruff.toml: ruff.toml was not created", printed)
+
+    def test_ruff_settings_in_pyproject_are_named_because_ruff_toml_overrides_them(self) -> None:
+        pyproject = "[project]\nname = \"x\"\n\n[tool.ruff.lint]\nselect = [\"F\"]\n"
+        repo, printed = self.synced({"pyproject.toml": pyproject})
+        self.assertTrue((repo / "ruff.toml").is_file())
+        self.assertIn("pyproject.toml has [tool.ruff] settings that ruff no longer reads", printed)
+
+    def test_an_own_config_under_the_kit_file_name_is_named_because_it_does_not_use_the_kit(self) -> None:
+        own = {"eslint.config.js": "export default [];\n", "ruff.toml": "line-length = 100\n"}
+        repo, printed = self.synced(own)
+        self.assertEqual((repo / "eslint.config.js").read_text(encoding="utf-8"), own["eslint.config.js"])
+        self.assertIn("eslint.config.js does not use the kit", printed)
+        self.assertIn("ruff.toml does not use the kit", printed)
+
+    def test_a_second_sync_of_an_adopted_repo_gets_no_notes(self) -> None:
+        repo, _ = self.synced({})
+        again = run(SYNC, "sync", str(repo), "--ts", "--py")
+        self.assertNotIn("does not use the kit", again.stdout)
+
+    def test_a_repo_without_lint_config_gets_no_notes(self) -> None:
+        repo, printed = self.synced({"pyproject.toml": "[project]\nname = \"x\"\n"})
+        self.assertTrue((repo / "eslint.config.js").is_file())
+        self.assertNotIn("kept ", printed)
+        self.assertNotIn("pyproject.toml", printed)
+
+
 class TamperTest(SyncedRepoCase):
     def test_self_check_names_each_kind_of_tampering(self) -> None:
         cases = {

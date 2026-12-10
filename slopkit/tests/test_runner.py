@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import unittest
 
-from fixture_repo import DEFAULT_CONFIG, PINNED_RUFF, FixtureRepoCase
+from fixture_repo import DEFAULT_CONFIG, PINNED_RUFF, FixtureRepoCase, write_executable
 
 NEW_ANY = "// VIOLATION fake/any\n"
 EXIT_CANNOT_RUN = 2
@@ -76,6 +76,20 @@ class MissingToolTest(FixtureRepoCase):
         checked = self.slop("check")
         self.assertEqual(checked.returncode, EXIT_CANNOT_RUN)
         self.assertIn(f"pip install ruff=={PINNED_RUFF}", checked.stderr)
+
+
+    def test_a_missing_eslint_package_is_an_error_naming_the_install_command(self) -> None:
+        crash = (
+            "#!/bin/sh\n"
+            "echo \"Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'eslint-plugin-import-x' imported from x\" >&2\n"
+            "exit 2\n"
+        )
+        write_executable(self.repo / "node_modules/.bin/eslint", crash)
+        checked = self.slop("check")
+        self.assertEqual(checked.returncode, EXIT_CANNOT_RUN)
+        self.assertIn("eslint-plugin-import-x is not installed", checked.stderr)
+        self.assertIn("npm install --save-dev --save-exact eslint@", checked.stderr)
+        self.assertNotIn("ERR_MODULE_NOT_FOUND", checked.stderr)
 
 
 class BaselineLifecycleTest(FixtureRepoCase):

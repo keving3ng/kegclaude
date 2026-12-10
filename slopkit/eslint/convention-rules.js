@@ -15,7 +15,20 @@ const ALLOWED_NUMBERS = [-1, 0, 1, 2];
 const VAGUE_NAMES = ["data", "info", "tmp", "obj", "handle", "check", "process", "fetchData"];
 const COUNTED_LINES = { skipBlankLines: true, skipComments: true };
 const REACT_BASE_CLASS = "/^(Component|PureComponent)$/";
+// React has no hook for catching render errors, so a class with one of these methods is allowed.
+const NOT_AN_ERROR_BOUNDARY = ":not(:has(MethodDefinition[key.name=/^(componentDidCatch|getDerivedStateFromError)$/]))";
 const CLASS_COMPONENT_MESSAGE = "Class components are not allowed. Write a function component and use hooks for state.";
+// node:test awaits the promises that test() and describe() return, so a test file does not have to.
+const NODE_TEST_CALLS = { from: "package", package: "node:test", name: ["test", "it", "describe", "suite"] };
+// The strict preset also bans numbers in template literals. `${count} items` is plain, so numbers are allowed.
+const TEMPLATE_VALUES = {
+  allowAny: false,
+  allowBoolean: false,
+  allowNever: false,
+  allowNullish: false,
+  allowNumber: true,
+  allowRegExp: false,
+};
 
 const typeSafetyRules = {
   "@typescript-eslint/no-explicit-any": ERROR,
@@ -27,6 +40,7 @@ const typeSafetyRules = {
   "@typescript-eslint/consistent-type-definitions": [ERROR, "interface"],
   "@typescript-eslint/no-non-null-assertion": ERROR,
   "@typescript-eslint/explicit-module-boundary-types": ERROR,
+  "@typescript-eslint/restrict-template-expressions": [ERROR, TEMPLATE_VALUES],
   "@typescript-eslint/ban-ts-comment": [
     ERROR,
     { "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true, "ts-check": false },
@@ -55,11 +69,10 @@ const sizeAndShapeRules = {
   "no-bitwise": ERROR,
   "no-sequences": ERROR,
   "no-param-reassign": [ERROR, { props: true }],
-  "id-denylist": [ERROR, ...VAGUE_NAMES],
   "no-restricted-syntax": [
     ERROR,
-    { selector: `:matches(ClassDeclaration, ClassExpression)[superClass.name=${REACT_BASE_CLASS}]`, message: CLASS_COMPONENT_MESSAGE },
-    { selector: `:matches(ClassDeclaration, ClassExpression)[superClass.property.name=${REACT_BASE_CLASS}]`, message: CLASS_COMPONENT_MESSAGE },
+    { selector: `:matches(ClassDeclaration, ClassExpression)[superClass.name=${REACT_BASE_CLASS}]${NOT_AN_ERROR_BOUNDARY}`, message: CLASS_COMPONENT_MESSAGE },
+    { selector: `:matches(ClassDeclaration, ClassExpression)[superClass.property.name=${REACT_BASE_CLASS}]${NOT_AN_ERROR_BOUNDARY}`, message: CLASS_COMPONENT_MESSAGE },
   ],
 };
 
@@ -80,7 +93,7 @@ const magicNumberRules = {
 const errorHandlingRules = {
   "no-empty": ERROR,
   "preserve-caught-error": [ERROR, { requireCatchParameter: true }],
-  "@typescript-eslint/no-floating-promises": ERROR,
+  "@typescript-eslint/no-floating-promises": [ERROR, { allowForKnownSafeCalls: [NODE_TEST_CALLS] }],
   "@typescript-eslint/no-misused-promises": ERROR,
   "@typescript-eslint/only-throw-error": ERROR,
 };
@@ -91,6 +104,7 @@ const kegRules = {
   "keg/no-bare-timers": ERROR,
   "keg/no-swallowed-catch": ERROR,
   "keg/no-repeated-string": ERROR,
+  "keg/no-vague-name": [ERROR, { names: VAGUE_NAMES }],
   "keg/import-boundary": ERROR,
   "keg/restricted-api": ERROR,
   "keg/prefer-path-alias": ERROR,
@@ -107,8 +121,10 @@ export const conventionRules = {
 };
 
 // Test files state literal inputs and expected values, and nest describe/it callbacks.
+// Their test doubles implement async interfaces without awaiting anything, so require-await is off there.
 export const testFileRules = {
   "@typescript-eslint/no-magic-numbers": "off",
+  "@typescript-eslint/require-await": "off",
   "keg/no-repeated-string": "off",
   "max-lines-per-function": "off",
   "max-nested-callbacks": [ERROR, MAX_NESTED_CALLBACKS_IN_TESTS],
