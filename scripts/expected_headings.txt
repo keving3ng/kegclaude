@@ -16,3 +16,4 @@ tools.md|## Benchmarking & Automation
 workspace-router.md|## Route a request
 workspace-router.md|## Workspace map
 workspace-router.md|## Scope and safety
+workspace-router.md|## Workbench: tasks, project knowledge, and memory
