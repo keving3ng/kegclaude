@@ -1,0 +1,18 @@
+# file|exact H2 heading. A fresh ~/code session must show every line. Keep in step with the tracked files;
+# tests/test_verify_session_load.py fails when this list and the files disagree.
+conventions.md|## TypeScript
+conventions.md|## Imports
+conventions.md|## Functions & Components
+conventions.md|## Error Handling
+conventions.md|## Python
+conventions.md|## Judgment
+tools.md|## Install
+tools.md|## Code Search & Refactoring
+tools.md|## File System
+tools.md|## Data & Config
+tools.md|## Code Analysis
+tools.md|## Git & Diffs
+tools.md|## Benchmarking & Automation
+workspace-router.md|## Route a request
+workspace-router.md|## Workspace map
+workspace-router.md|## Scope and safety
