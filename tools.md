@@ -36,8 +36,6 @@ Skipped: `comby` (deprecated, no OCaml 5 support)
 
 ## Code Analysis
 
-- **shellcheck** — static analysis for shell scripts; always run on generated `.sh` files before presenting them
-  - `shellcheck script.sh`
 - **scc** — codebase overview: language breakdown, LOC, cyclomatic complexity
   - `scc .` — full summary
   - `scc --by-file .` — per-file breakdown
