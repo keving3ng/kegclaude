@@ -14,7 +14,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "verify_session_load.sh"
 EXPECTED = REPO_ROOT / "scripts" / "expected_headings.txt"
-TRACKED_FILES = ("conventions.md", "tools.md", "workspace-router.md")
+TRACKED_FILES = ("conventions.md", "tools.md")
+# The ~/code router lives in the wiki repo (~/code/wiki/workspace-router.md); its headings stay in the
+# expected list so a live session is still checked for them, but this repo cannot read the file in CI.
+EXTERNAL_FILES = ("workspace-router.md",)
 
 
 def expected_lines() -> list[str]:
@@ -85,7 +88,8 @@ class ExpectedHeadingsMatchFilesTest(unittest.TestCase):
             for line in (REPO_ROOT / name).read_text(encoding="utf-8").splitlines():
                 if re.match(r"^## ", line):
                     actual.append(f"{name}|{line}")
-        self.assertEqual(expected_lines(), actual)
+        tracked = [line for line in expected_lines() if line.split("|", 1)[0] not in EXTERNAL_FILES]
+        self.assertEqual(tracked, actual)
 
 
 if __name__ == "__main__":

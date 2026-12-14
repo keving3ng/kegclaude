@@ -21,7 +21,7 @@ SOURCES = [
     (HOME_CLAUDE / "tools.md", "tools", "Tooling standards"),
     (HOME_CLAUDE / "conventions.md", "conventions", "Standard of work"),
     (HOME_CLAUDE / "workbench.md", "workbench", "Workflow"),
-    (REPO_ROOT / "workspace-router.md", "workspace-router", "Workflow"),
+    (Path.home() / "code" / "wiki" / "workspace-router.md", "workspace-router", "Workflow"),
     (REPO_ROOT / "README.md", "readme", "Environment reference"),
 ]
 
