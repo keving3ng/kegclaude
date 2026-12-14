@@ -2,7 +2,9 @@
 
 Kevin's Claude Code harness — personal AI workspace config, scripts, and documentation.
 
-All the live config lives in `~/.claude/`. This repo documents what's set up, why, and how to recreate it.
+All the live config lives in `~/.claude/`. This repo documents what's set up, why, and how to recreate it, and holds the pieces `~/.claude` links to (`tools.md`, `conventions.md`, the `~/code` router), the `lint-on-write` hook and slopkit, the lint kit every repo vendors.
+
+The symlinks point at `~/code/kegclaude`, so that checkout must stay on `main`: a feature branch there changes what every session loads.
 
 ---
 
@@ -32,19 +34,20 @@ Custom status line shown at bottom-left of the Claude Code input box.
 ### Output format
 
 ```
-sonnet-4-6 | main | [███░░░] 50% | 12.3k/1.2k/45.6k/8.9k | $0.05 | 5h:13% | wk:20%
+opus-5-5 | main | Concise | [███░░░] 50% | 12.3k/1.2k/45.6k/8.9k | 5h:13% | wk:20%
 ```
 
 | Segment | Source | Notes |
 |---|---|---|
-| Model name | `model.id` | Strips `claude-` prefix |
+| Model name | `model.display_name`, else `model.id` | Strips `claude-` and a trailing effort label |
 | Git branch | `workspace.current_dir` + `git symbolic-ref` | Hidden when not a git repo |
 | Agent/style | `agent.name` or `output_style.name` | Hidden when value is "default" |
 | Context bar | `context_window.used_percentage` | 6-block `█░` bar + percentage |
 | Tokens | `total_input_tokens` / `total_output_tokens` / `total_cache_read_tokens` / `total_cache_write_tokens` | Format: `in/out/cache-read/cache-write` |
-| Cost estimate | `total_input_tokens` + `total_output_tokens` | Rough estimate at Sonnet pricing ($3/$15/M) |
 | 5h rate limit | `rate_limits.five_hour.used_percentage` | Claude.ai subscribers only |
 | Weekly rate limit | `rate_limits.seven_day.used_percentage` | Claude.ai subscribers only |
+
+The same script also reads the quota fields other harnesses send (`quota` / `quota_buckets`) and shows them in the same `5h:` / `wk:` form.
 
 ### What's not available
 
@@ -58,9 +61,13 @@ The tables of hooks, plugins, skills and settings are generated (see "Environmen
 
 - **Stop and UserPromptSubmit hooks:** a sound and an orange terminal tab say Claude is done and waiting; submitting a prompt resets the tab colour, which means Claude is working.
 - **PreToolUse (Bash) guard:** a regex over the raw command text denies destructive commands and asks Kevin to run them by hand. Replacing it with a parsed, tested guard is AGENTCONFIG-12 and needs Kevin's review. The second Bash hook is an async audit log at `~/.claude/bash-history.log`.
-- **PostToolUse (Write|Edit):** formats JS/TS files with `biome` and never blocks on an error. `hooks/lint_on_write.py` does that and also runs `shellcheck -f gcc` on written shell scripts, returning findings to the agent. It is in this repo but not yet installed: Kevin switches the hook command in `~/.claude/settings.json` to `python3 ~/code/kegclaude/hooks/lint_on_write.py`.
+- **PostToolUse (Write|Edit):** `lint-on-write`, a Rust binary built from `hooks/lint-on-write-rs/` and installed at `~/.cargo/bin/lint-on-write`. It formats JS/TS files with `biome`, runs `shellcheck -f gcc` on written shell scripts and returns findings to the agent; it never blocks on an error. Rebuild after changing it: `cargo install --path hooks/lint-on-write-rs`. `hooks/lint_on_write.py` is the earlier Python version, kept as the reference its tests describe.
 - **PreCompact:** reminds Claude to keep task state, open questions, file paths in progress and key decisions.
-- **Plugins:** a startup-size audit of plugins, skills and MCP servers, with a proposal to trim them, is in [startup-context-audit.md](startup-context-audit.md). It is waiting for Kevin's decision.
+- **Plugins and connectors:** [startup-context-audit.md](startup-context-audit.md) measures what each new chat loads (about 88k tokens on 2026-12-14) and lists what to trim. Kevin turned off on 2026-12-14: feature-dev, Notion, computer use, Chrome connectors, iOS Simulator, Desktop Commander, the engineering, design and cowork-plugin-management plugins, and inline visuals. Connector and app-plugin switches live in the desktop app's Settings, not in `settings.json`.
+
+## Model choice
+
+Never Sonnet. Use Opus 5.5 at medium effort, or Haiku 5.5 with the effort the task needs (low for chat and triage). Fable only when Kevin names it. This applies to the harness, subagents, Bullpen runs and the bots.
 
 <!-- generated:env:start -->
 ## Environment reference (generated)
@@ -78,7 +85,7 @@ environment, then regenerate. `--check` fails when this block is stale.
 | `alwaysThinkingEnabled` | `true` |
 | `effortLevel` | `"high"` |
 | `inputNeededNotifEnabled` | `true` |
-| `model` | `"sonnet"` |
+| `model` | `"haiku"` |
 | `outputStyle` | `"Concise"` |
 | `skipAutoPermissionPrompt` | `true` |
 | `skipDangerousModePermissionPrompt` | `true` |
@@ -92,17 +99,8 @@ Command: `bash ~/.claude/statusline.sh`
 
 | Plugin | State |
 |---|---|
-| `caveman@caveman` | enabled |
-| `claude-code-setup@claude-plugins-official` | disabled |
-| `claude-md-management@claude-plugins-official` | disabled |
 | `code-review@claude-plugins-official` | enabled |
-| `code-simplifier@claude-plugins-official` | disabled |
-| `discord@claude-plugins-official` | disabled |
-| `feature-dev@claude-plugins-official` | enabled |
-| `frontend-design@claude-plugins-official` | enabled |
-| `github@claude-plugins-official` | enabled |
 | `security-guidance@claude-plugins-official` | enabled |
-| `skill-creator@claude-plugins-official` | disabled |
 | `superpowers@claude-plugins-official` | enabled |
 | `typescript-lsp@claude-plugins-official` | enabled |
 
@@ -112,14 +110,13 @@ Command: `bash ~/.claude/statusline.sh`
 |---|---|---|
 | Notification | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 | PermissionRequest | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
-| PostToolUse | `Write\|Edit` | `file=$(jq -r '.tool_input.file_path // empty'); ext="${file##*.}"; if [[ "$ext" =~ ^(js\|ts\|jsx\|tsx\|mjs\|cjs)$ ]] && [ -f "$file" ]; then b...` |
+| PostToolUse | `Write\|Edit` | `/Users/kevingeng/.cargo/bin/lint-on-write` |
 | PostToolUse | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 | PreCompact | any | `echo '{"systemMessage": "Before compacting: preserve current task state, open questions, file paths in progress, and key decisions."}'` |
 | PreToolUse | `Bash` | `cmd=$(jq -r '.tool_input.command // empty'); if echo "$cmd" \| grep -qiE '(rm -rf\|git push.*--force\|drop table\|reset --hard\|git clean -f\|g...` |
 | PreToolUse | `Bash` | `jq -r '"[" + (now \| strftime("%H:%M:%S")) + "] " + (.tool_input.command // "")' >> ~/.claude/bash-history.log 2>/dev/null \|\| true` |
 | PreToolUse | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 | SessionEnd | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
-| SessionStart | any | `node "/Users/kevingeng/.claude/hooks/caveman-activate.js"` |
 | SessionStart | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 | Stop | any | `afplay -v 0.5 /System/Library/Sounds/Purr.aiff` |
 | Stop | any | `printf "\033]6;1;bg;red;brightness;255\a\033]6;1;bg;green;brightness;128\a\033]6;1;bg;blue;brightness;0\a" > /dev/tty` |
@@ -127,7 +124,6 @@ Command: `bash ~/.claude/statusline.sh`
 | StopFailure | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 | SubagentStop | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 | UserPromptSubmit | any | `printf "\033]6;1;bg;*;default\a" > /dev/tty` |
-| UserPromptSubmit | any | `node "/Users/kevingeng/.claude/hooks/caveman-mode-tracker.js"` |
 | UserPromptSubmit | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 
 ### MCP servers in settings.json
@@ -200,50 +196,13 @@ Already installed: `jq`, `gh`. Skipped: `comby` (deprecated).
 
 ## Pending settings changes
 
-### Auto-compaction at 200k (not yet applied)
-
-Planned: compact sessions near 200k tokens instead of the default window. The current Claude Code docs (checked 2026-12-07) list these ways to set it:
-
-- `"autoCompactWindow": 200000` in `~/.claude/settings.json` applies to every model. A per-model window saved with `/autocompact` (stored under `modelSettings`) takes precedence over it for that model.
-- `CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000` in the environment takes precedence over the setting, the `/autocompact` command and the `--autocompact` flag.
-- `/autocompact` with no value shows the current session's window.
-
-The docs say the desktop app reads the same settings files as the terminal. They also say a local Desktop session runs its own Claude Code version, shown in the Code tab, and Desktop scheduled tasks use a 1M window when no window is set. Whether a Desktop session honours a 200k window has not been checked yet.
-
-Open: add `autoCompactWindow` to `~/.claude/settings.json` on the Mac, run `/autocompact` in a terminal and a Desktop session to confirm 200k, and watch one long session compact near 200k. Then remove this section; the setting will show in the generated settings table.
+- **Compact at 200k (decided in AGENTCONFIG-4, not applied):** Kevin adds `"autoCompactWindow": 200000` to `~/.claude/settings.json`, then checks it with `/autocompact` in a terminal and a Desktop session. The generated settings table then shows it; remove this line.
 
 ---
 
-## Project Memories
+## Memory
 
-Key facts Claude carries across sessions (stored in `~/.claude/projects/*/memory/`):
-
-### Kevin's profile
-
-- Runs private volleyball sessions in Ottawa, manages via Partiful
-- Comfortable with TypeScript/Node/Docker, opinionated on architecture
-- Self-hosted everything: Zot (Docker), Verdaccio (npm), Jonas (Unraid homelab)
-- Mobile-first UI matters (checks guest lists on-site)
-- Commits directly to `main`, no PRs on personal projects
-
-### Jonas homelab infrastructure
-
-- **Server:** Jonas, Unraid, amd64, Docker
-- **Local IP:** LAN IP / jonas.local (stored in jonas-config/.env)
-- **Remote access:** Tailscale
-- **Zot registry:** `${TAILSCALE_IP}:5000` (plain HTTP)
-- **Verdaccio npm:** `${TAILSCALE_IP}:4873` (`@keg/*` scope)
-- **SSH:** root, credentials in `jonas-config/.env`
-- **CI secrets:** `TAILSCALE_AUTH_KEY`, `TAILSCALE_IP`, `ZOT_PASSWORD`, `JONAS_SSH_PRIVATE_KEY`
-- **Data persistence:** `/mnt/user/appdata/<service>/`
-
-### vball-tracker
-
-- Next.js 14 App Router, TypeScript, Tailwind + shadcn/ui, SQLite (better-sqlite3), Docker
-- `@keg/partiful-api` from Verdaccio — Partiful + Firestore client
-- All `fetch` in server-side code needs `cache: 'no-store'` (Next.js 14 caches POSTs → stale Firebase tokens → 401s)
-- Port `3000`, data at `/mnt/user/appdata/vball-tracker`
-- Full CI/CD pipeline live as of 2026-03-28
+Facts Claude carries between sessions live in `~/.claude/projects/*/memory/` (one file per fact, indexed by `MEMORY.md`), project knowledge in Workbench memory documents, and project context in `~/code/wiki/`. This README does not copy them, so they cannot drift here.
 
 ---
 
@@ -255,12 +214,15 @@ Key facts Claude carries across sessions (stored in `~/.claude/projects/*/memory
 | `~/.claude/settings.local.json` | Local overrides (e.g. `Bash(chmod:*)`) |
 | `~/.claude/statusline.sh` | Status line shell script |
 | `~/.claude/bash-history.log` | Audit log of all Bash commands |
-| `~/.claude/skills/deploy-to-jonas/` | Deploy to Jonas skill |
-| `~/.claude/skills/request-partiful-api-change/` | Partiful API change request skill |
-| `~/.claude/skills/standup/` | Standup summary skill |
+| `~/.claude/skills/*/` | Personal skills (listed in the generated table above) |
 | `~/.claude/projects/*/memory/` | Per-project persistent memories |
 | `~/.claude/CLAUDE.md` | Global instructions loaded in every session; imports `tools.md` + `conventions.md` |
 | `~/.claude/tools.md` | Symlink → `kegclaude/tools.md` |
 | `~/.claude/conventions.md` | Symlink → `kegclaude/conventions.md` |
 | `kegclaude/tools.md` | Source of truth for installed CLI tools and usage notes |
 | `kegclaude/conventions.md` | Source of truth for coding and testing conventions |
+| `kegclaude/workspace-router.md` | `~/code` routing guide; `~/code/CLAUDE.md` and `AGENTS.md` link to it |
+| `kegclaude/hooks/lint-on-write-rs/` | Source of the installed `lint-on-write` hook |
+| `kegclaude/slopkit/` | Shared lint kit vendored into every repo as `tools/slopkit/`; see [slopkit/README.md](slopkit/README.md) |
+| `kegclaude/scripts/render_env_reference.py` | Regenerates the environment block in this README (`--check` in CI) |
+| `kegclaude/startup-context-audit.md` | What each new chat loads at startup, and what to trim |
