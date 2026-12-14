@@ -37,7 +37,7 @@ answer_from_model() {
   echo "$answer_file"
 }
 
-# ~/code/CLAUDE.md and ~/code/AGENTS.md are symlinks to workspace-router.md, and a session names the
+# ~/code/CLAUDE.md and ~/code/AGENTS.md are symlinks to ~/code/wiki/workspace-router.md, and a session names the
 # file it loaded by the link. Accept either name for the router's headings.
 heading_is_listed() {
   local answer_file="$1" file="$2" heading="$3"

@@ -2,7 +2,7 @@
 
 Kevin's Claude Code harness — personal AI workspace config, scripts, and documentation.
 
-All the live config lives in `~/.claude/`. This repo documents what's set up, why, and how to recreate it, and holds the pieces `~/.claude` links to (`tools.md`, `conventions.md`, the `~/code` router), the `lint-on-write` hook and slopkit, the lint kit every repo vendors.
+All the live config lives in `~/.claude/`. This repo documents what's set up, why, and how to recreate it, and holds the pieces `~/.claude` links to (`tools.md`, `conventions.md`), the `lint-on-write` hook and slopkit, the lint kit every repo vendors.
 
 The symlinks point at `~/code/kegclaude`, so that checkout must stay on `main`: a feature branch there changes what every session loads.
 
@@ -10,17 +10,15 @@ The symlinks point at `~/code/kegclaude`, so that checkout must stay on `main`: 
 
 ## `~/code` Workspace Router
 
-`workspace-router.md` is the shared routing guide for agents started from the `~/code` workspace root. The root-level `AGENTS.md` and `CLAUDE.md` are symlinks to this tracked source, so Codex and Claude Code use the same project map and routing rules.
-
-Recreate the links after cloning this repo:
+The routing guide for agents started from `~/code` (project map, Workbench, Keg, release rules) is homelab-specific, so it lives in the wiki repo as `~/code/wiki/workspace-router.md`, not here. `~/code/CLAUDE.md` and `~/code/AGENTS.md` are symlinks to it:
 
 ```bash
 cd ~/code
-ln -s kegclaude/workspace-router.md AGENTS.md
-ln -s kegclaude/workspace-router.md CLAUDE.md
+ln -sfn wiki/workspace-router.md AGENTS.md
+ln -sfn wiki/workspace-router.md CLAUDE.md
 ```
 
-The router points agents to `wiki/` for project context, then to each repository's own instructions for implementation details.
+This repo keeps only Kevin's personal harness: global instructions (`tools.md`, `conventions.md`), hooks, the status line and slopkit.
 
 ---
 
@@ -83,6 +81,7 @@ environment, then regenerate. `--check` fails when this block is stale.
 | `advisorModel` | `"opus"` |
 | `agentPushNotifEnabled` | `true` |
 | `alwaysThinkingEnabled` | `true` |
+| `autoCompactWindow` | `200000` |
 | `effortLevel` | `"high"` |
 | `inputNeededNotifEnabled` | `true` |
 | `model` | `"haiku"` |
@@ -194,12 +193,6 @@ Already installed: `jq`, `gh`. Skipped: `comby` (deprecated).
 
 ---
 
-## Pending settings changes
-
-- **Compact at 200k (decided in AGENTCONFIG-4, not applied):** Kevin adds `"autoCompactWindow": 200000` to `~/.claude/settings.json`, then checks it with `/autocompact` in a terminal and a Desktop session. The generated settings table then shows it; remove this line.
-
----
-
 ## Memory
 
 Facts Claude carries between sessions live in `~/.claude/projects/*/memory/` (one file per fact, indexed by `MEMORY.md`), project knowledge in Workbench memory documents, and project context in `~/code/wiki/`. This README does not copy them, so they cannot drift here.
@@ -221,7 +214,7 @@ Facts Claude carries between sessions live in `~/.claude/projects/*/memory/` (on
 | `~/.claude/conventions.md` | Symlink → `kegclaude/conventions.md` |
 | `kegclaude/tools.md` | Source of truth for installed CLI tools and usage notes |
 | `kegclaude/conventions.md` | Source of truth for coding and testing conventions |
-| `kegclaude/workspace-router.md` | `~/code` routing guide; `~/code/CLAUDE.md` and `AGENTS.md` link to it |
+| `~/code/wiki/workspace-router.md` | `~/code` routing guide (wiki repo); `~/code/CLAUDE.md` and `AGENTS.md` link to it |
 | `kegclaude/hooks/lint-on-write-rs/` | Source of the installed `lint-on-write` hook |
 | `kegclaude/slopkit/` | Shared lint kit vendored into every repo as `tools/slopkit/`; see [slopkit/README.md](slopkit/README.md) |
 | `kegclaude/scripts/render_env_reference.py` | Regenerates the environment block in this README (`--check` in CI) |
