@@ -59,6 +59,7 @@ The same conventions, set in `slopkit/ruff.toml` (vendored to `tools/slopkit/ruf
 - **Consistent patterns** — do X the way the codebase does; no new pattern without a strong reason
 - **Delete before adding** — collapse one-caller wrappers
 - **Test the premise** — after two failed fixes that share a premise, test the premise before a third
+- **Review findings carry a command that reproduces them** — a failing test or a command the reader can re-run, so the finding can be checked in seconds; a finding without one is labelled unverified and does not block (format: `docs/review-finding-format.md` in kegclaude)
 - **A rule that can be a lint becomes a lint** — structure, types, lint, test, then prose
 - **Tests**: through public interfaces; one per behaviour or branch; table-driven when only inputs differ; none for trivial, framework or constant code; regression tests name their bug; a new test must fail without its change; security, regression and contract tests are cut only with a stated reason; trim overlap when adding many
 - **Sessions**: one topic per chat; progress goes on the ticket, with one message to the coordinator when done or blocked; a fresh session with a short brief over a very long one (a long chat re-reads its whole history every turn; in a 14-day audit four long chats were 55% of cost)

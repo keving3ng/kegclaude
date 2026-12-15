@@ -221,4 +221,5 @@ Facts Claude carries between sessions live in `~/.claude/projects/*/memory/` (on
 | `kegclaude/slopkit/` | Shared lint kit vendored into every repo as `tools/slopkit/`; see [slopkit/README.md](slopkit/README.md) |
 | `kegclaude/scripts/render_env_reference.py` | Regenerates the environment block in this README (`--check` in CI) |
 | `kegclaude/startup-context-audit.md` | What each new chat loads at startup, and what to trim |
+| `kegclaude/docs/review-finding-format.md` | Review finding format: each finding carries a reproduce command, or is labelled unverified and does not block; with a sample review |
 | `kegclaude/docs/unhobbling-harness-research.md` | Audit of this setup against the "Unhobbling agent harnesses" post: which limits to keep, which to drop |
