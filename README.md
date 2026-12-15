@@ -98,9 +98,7 @@ Command: `bash ~/.claude/statusline.sh`
 
 | Plugin | State |
 |---|---|
-| `code-review@claude-plugins-official` | enabled |
 | `security-guidance@claude-plugins-official` | enabled |
-| `superpowers@claude-plugins-official` | enabled |
 | `typescript-lsp@claude-plugins-official` | enabled |
 
 ### Hooks
@@ -118,11 +116,11 @@ Command: `bash ~/.claude/statusline.sh`
 | SessionEnd | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 | SessionStart | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 | Stop | any | `afplay -v 0.5 /System/Library/Sounds/Purr.aiff` |
-| Stop | any | `printf "\033]6;1;bg;red;brightness;255\a\033]6;1;bg;green;brightness;128\a\033]6;1;bg;blue;brightness;0\a" > /dev/tty` |
+| Stop | any | `printf "\033]6;1;bg;red;brightness;255\a\033]6;1;bg;green;brightness;128\a\033]6;1;bg;blue;brightness;0\a" > /dev/tty 2>/dev/null \|\| true` |
 | Stop | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 | StopFailure | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 | SubagentStop | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
-| UserPromptSubmit | any | `printf "\033]6;1;bg;*;default\a" > /dev/tty` |
+| UserPromptSubmit | any | `printf "\033]6;1;bg;*;default\a" > /dev/tty 2>/dev/null \|\| true` |
 | UserPromptSubmit | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 
 ### MCP servers in settings.json
@@ -133,17 +131,7 @@ none configured in settings.json
 
 | Skill | Description |
 |---|---|
-| `deploy-to-jonas` | Use when setting up a new repo or service to be deployed to Jonas (Kevin's homelab Unraid server), or when choosing how to deploy something new to Jonas. |
-| `deslopify` | Strip the "AI-generated" look and voice out of a web page, component, or block of UI copy. Rewrites design (gradient-everything, centered hero + 3 feature cards, glassmorphism, emoji icons, fake stats) and copy ("unlo... |
-| `fix-failing-ci` | Use when CI checks are failing on the current repo and you need to diagnose and fix them. Triages the most recent failed run, applies fixes, verifies locally, then pushes or opens a PR. |
-| `handoff` | Generate a copy-paste handoff document to resume work in a new session after clearing context. ALWAYS use when the user types /handoff, mentions clearing context, wants a summary to paste into a fresh conversation, or... |
-| `request-partiful-api-change` | Use when working in vball-tracker (or any partiful-api consumer) and a needed change belongs in the keving3ng/partiful-api package — new endpoints, auth changes, type fixes, etc. Do NOT use for vball-tracker-specific... |
-| `standup` | Summarize recent work across git repos. Use when the user asks what they've been working on, wants a standup summary, or needs to recap recent progress. |
-| `todo` | Capture an idea, task, or note to address later by appending it to ~/.claude/todo.md. Use when the user says "todo", "/todo", "note this for later", "add to my list", "remind me to", "I should do this later", "jot thi... |
-| `wiki-github-scan` | Scan GitHub repos and local ~/code/ for recent activity since the last scan, then update the wiki at ~/code/wiki/ accordingly — creating new project pages, updating changed ones, and refreshing the index. Use when the... |
-| `wiki-maintain` | Run a full maintenance pass on ~/code/wiki/ — GitHub scan, topic refresh, lint, and status updates — all in one go. Use when the user says "maintain the wiki", "update the wiki", "run wiki maintenance", "/wiki-maintai... |
-| `wiki-refresh-topics` | Re-read source files from actual project repositories to update cross-cutting topic pages in ~/code/wiki/topics/ — keeping pages like "infrastructure", "discord-webhooks", "deployment" current as projects evolve. Also... |
-| `wiki-web-ingest` | Deeply read web content (API docs, specs, guides, reference pages) and synthesize it into a well-structured wiki page at ~/code/wiki/ with source links preserved for future re-fetching. Use when the user says "add thi... |
+| `deslopify` | Review copy for AI-sounding writing. Use only when the user says "deslopify". |
 <!-- generated:env:end -->
 
 ## Global Context (`~/.claude/CLAUDE.md`)
