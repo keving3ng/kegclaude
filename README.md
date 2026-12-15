@@ -163,6 +163,8 @@ Edit either source file in kegclaude and every future session picks it up automa
 
 `conventions.md` also includes the session-size rules (one topic per chat, progress on the ticket with one message to the coordinator when done or blocked, and a fresh session with a short brief over a very long one). They come from a 14-day audit of Mac sessions in which cache reads were 66% of cost and four long chats were 55%.
 
+Each kept rule says why it applies, and the instructions avoid emphasis words such as IMPORTANT or ALWAYS; [docs/unhobbling-harness-research.md](docs/unhobbling-harness-research.md) explains why.
+
 Per-project CLAUDE.md files should only contain project-specific overrides.
 
 ---
@@ -219,3 +221,4 @@ Facts Claude carries between sessions live in `~/.claude/projects/*/memory/` (on
 | `kegclaude/slopkit/` | Shared lint kit vendored into every repo as `tools/slopkit/`; see [slopkit/README.md](slopkit/README.md) |
 | `kegclaude/scripts/render_env_reference.py` | Regenerates the environment block in this README (`--check` in CI) |
 | `kegclaude/startup-context-audit.md` | What each new chat loads at startup, and what to trim |
+| `kegclaude/docs/unhobbling-harness-research.md` | Audit of this setup against the "Unhobbling agent harnesses" post: which limits to keep, which to drop |

@@ -1,6 +1,6 @@
 # CLI Tools
 
-These tools are installed and should be preferred over their legacy equivalents.
+These tools are installed. Prefer them over their legacy equivalents where they fit: they are faster, gitignore-aware or structure-aware. Tools marked human-facing are for Kevin, not for your own use.
 
 ## Install
 
