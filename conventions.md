@@ -1,6 +1,8 @@
 # Coding Conventions
 
-Kevin does not actively review generated code. Write code that is self-evidently correct:
+Kevin makes decisions and never reviews code. Ask only when the answer changes what Kevin gets, who can see it, what it costs or what can't be undone. Say what changes and why, in words that need no memory of the ticket. Leave out file names, sizes, test results and review notes. Solve everything else yourself, and combine what is left into one question.
+
+Since no one reads the code, write code that is self-evidently correct:
 explicit over clever, obvious over concise, predictable over flexible.
 
 Ids in brackets are checks run by `tools/slopkit/slop.py check`; its output says what to do instead. Lines under Judgment have no check.

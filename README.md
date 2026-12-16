@@ -149,6 +149,8 @@ Edit either source file in kegclaude and every future session picks it up automa
 
 `conventions.md` includes the shared testing rules (behaviour via public interfaces, no duplicate or trivial tests, table-driven cases, named regression tests, tests that fail without their change, and a suite-size check when adding many tests), so they apply to every Claude Code session and project.
 
+`conventions.md` opens with the rule that Kevin makes decisions and never reviews code: agents ask only about what Kevin gets, who can see it, what it costs or what can't be undone, in plain words and combined into one question. It replaced the earlier opening line that Kevin does not actively review generated code.
+
 `conventions.md` also includes the session-size rules (one topic per chat, progress on the ticket with one message to the coordinator when done or blocked, and a fresh session with a short brief over a very long one). They come from a 14-day audit of Mac sessions in which cache reads were 66% of cost and four long chats were 55%.
 
 Each kept rule says why it applies, and the instructions avoid emphasis words such as IMPORTANT or ALWAYS; [docs/unhobbling-harness-research.md](docs/unhobbling-harness-research.md) explains why.
