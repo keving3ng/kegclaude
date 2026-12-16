@@ -81,7 +81,7 @@ environment, then regenerate. `--check` fails when this block is stale.
 | `advisorModel` | `"opus"` |
 | `agentPushNotifEnabled` | `true` |
 | `alwaysThinkingEnabled` | `true` |
-| `autoCompactWindow` | `200000` |
+| `autoCompactWindow` | `400000` |
 | `effortLevel` | `"high"` |
 | `inputNeededNotifEnabled` | `true` |
 | `model` | `"haiku"` |
