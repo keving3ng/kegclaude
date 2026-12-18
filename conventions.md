@@ -56,7 +56,7 @@ The same conventions, set in `slopkit/ruff.toml` (vendored to `tools/slopkit/ruf
 - **Names explain intent, not implementation** — `getUserById`, `isEligible`
 - **Surface errors at the boundary** where the user or caller can act on them; log with context before re-throwing
 - **Explicit state** — mutations and side effects are obvious from the call site
-- **No clever tricks** — if it needs a comment to explain, rewrite it
+- **No clever tricks, no comments** — code, tests, shell, YAML and Dockerfiles carry no comments or docstrings: rewrite until it needs none, and a reason or shortcut goes on the ticket. Before deleting a comment that justifies a choice, check the code and fix it if wrong. Exempt: shebang lines, generated or vendored files (fix at the source), Markdown (`docs/no-comments-rule.md` in kegclaude)
 - **One concept per file** — split unrelated exports
 - **Consistent patterns** — do X the way the codebase does; no new pattern without a strong reason
 - **Delete before adding** — collapse one-caller wrappers
