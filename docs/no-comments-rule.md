@@ -58,3 +58,39 @@ Not built yet. What it should be, in the kit's existing pattern (see `slopkit/RE
 
 - `slopkit/tests/test_conventions.py` caps `conventions.md` at 66 lines and 3,889 bytes. The file was already over both before this change (67 lines, 4,499 bytes); this change adds bytes. The cap, or the file, needs a decision.
 - Whether a license header some repo may need counts as an exemption. None was found in this repo.
+
+## kegclaude audit (AGENTCONFIG-48)
+
+AGENTCONFIG-48, 2026-12-18. That ticket asks to delete the comments in this repo and build the lint rule above. Both are code changes, which the run that picked it up could not make. It did the read-only part: it listed the comments and checked each one that justifies a choice against its code. The run that edits code can use this list. It must still remove the comments, build the rule and its test, and run the tests.
+
+### What is there
+
+About 300 comment and docstring lines in tracked code files, outside `slopkit/tests/fixtures/`. Most are `//` and `#` comments in `slopkit/eslint/`, `slopkit/sloplib/`, `slopkit/ruff.toml` and `scripts/`, docstrings in the Python files, `///` and `//!` doc comments in `hooks/lint-on-write-rs/`, and a usage header in `scripts/verify_session_load.sh`. Strings in the tests that contain comment text, such as `"# TODO: handle UTF-8\n"` in `slopkit/tests/test_pychecks.py`, are test inputs, not comments, and stay. The fixture files under `slopkit/tests/fixtures/` that must contain comments to test a rule stay too. Neither case is in the exemptions table above, so the lint rule needs to treat them as test data.
+
+`#[test]` and `#[cfg(test)]` in the Rust files are attributes, not comments.
+
+### Justification comments checked
+
+| Where | What it justifies | Verdict |
+|---|---|---|
+| `hooks/lint-on-write-rs/src/lib.rs:79` | `let _ = sender.send(outcome)` drops the send error | Correct. The send fails only when `collect_stdout` has already timed out and dropped the receiver, and the child is then killed. Delete the comment. |
+| `scripts/render_docs.py:175` | A line no branch handles is emitted as its own paragraph | Correct. It happens for a line starting with `\|` that is not followed by a table separator. Without it the loop would not advance. Delete the comment; a named helper can make the reason plain. |
+| `slopkit/eslint/convention-rules.js:18` | Class components with `componentDidCatch` or `getDerivedStateFromError` are allowed | Correct. The selector excludes only those classes. Delete the comment; the constant name `NOT_AN_ERROR_BOUNDARY` already says it. |
+| `slopkit/eslint/convention-rules.js:21` | `node:test` calls may leave their promise unawaited | Correct as configured. Delete the comment. |
+| `slopkit/eslint/convention-rules.js:23` | Numbers allowed in template literals | Correct as configured (`allowNumber: true`, everything else false). Delete the comment. |
+| `slopkit/eslint/convention-rules.js:123-124` | Magic numbers, `require-await`, repeated strings and function length are off in test files | Matches the config below it. Delete the comment. |
+| `slopkit/eslint/rules/no-swallowed-catch.js:10` | A `throw` inside a nested function does not count | Correct. `containsThrow` stops at function nodes. Delete the comment. |
+| `slopkit/eslint/rules/no-vague-name.js:3-4` | Property keys and imports are not checked | A scope choice, stated in the rule. Delete the comment; the reason belongs on the ticket that made the rule. |
+| `slopkit/eslint/rules/markers.js:3-4` | Lower-case `todo` and `hack` count only as tags | Backed by `slopkit/tests/fixtures/marker-cases.json` and the cases in `slopkit/tests/js/comment-ticket.test.mjs`. Delete the comment. This rule may be retired by the new one (see Overlap above). |
+| `slopkit/ruff.toml:23-25` | RUF001 to RUF003 ignored; TRY400 not selected | The ignore list matches. The TRY400 line describes a choice in other repos (workbench, botkit) and cannot be checked from here; TRY400 is simply absent from `select`, so the line has no effect. Delete the comments. |
+| `slopkit/ruff.toml:29` | `do_[A-Z]*` names are exempt from pep8-naming | Correct: `http.server` dispatches on `do_GET` and the like. Delete the comment. |
+| `slopkit/sloplib/pynames.py:64,71` | `visit_Attribute` and `visit_Name` break the naming rule | The names are required by `ast.NodeVisitor`. The comment is not a suppression, so deleting it changes no lint result. Ruff was not installed in this run, so whether `N802` reports these two names was not checked. |
+| `scripts/tests/test_verify_session_load.py:18-19` | `workspace-router.md` headings are expected but not read in CI | Matches `EXTERNAL_FILES`. Delete the comment. |
+| `slopkit/tests/test_conventions.py:26` | `MAX_LINES = 66`, `MAX_BYTES = 3889` | Stale. `conventions.md` is 67 lines and 4,825 bytes on 2026-12-18, so the cap no longer holds (see Open questions). Decide the cap, then delete the comment. |
+| `scripts/check_live_instructions.py:31` | `BLOCKING_TICKETS_BY_COMMIT` lists commits still awaiting Kevin's review | All three commits are on `origin/main`. Whether they are still unreviewed was not checked; if they are reviewed, the table is stale. |
+
+No comment was found that hides wrong code. The two stale ones are the size cap in `test_conventions.py` and possibly the review table in `check_live_instructions.py`.
+
+### Test state on 2026-12-18
+
+`python3 -m unittest discover -s tests` in `slopkit/` ran 86 tests: 4 failures and 2 errors. All six report that the kit's dev dependencies are missing (`npm ci` in `slopkit/` was not run), so the conventions size cap above was not tested in this run. Ruff and cargo were not installed, so the Python lint and the Rust tests did not run.
