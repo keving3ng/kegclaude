@@ -2,6 +2,8 @@
 
 AGENTCONFIG-12, 2026-12-18. This proposal is for Kevin's review. Nothing in `~/.claude/` or any live hook was changed. The guard script and its tests are in the diff below. The diff is not committed, because this run may change documentation only.
 
+Re-checked 2026-12-19 on current `main`: the diff below still applies with `git apply --check`, and `python3 -m unittest hooks/tests/test_bash_guard.py` ran 10 tests, OK (Python 3.11.2). The check ran in a throwaway copy; nothing was committed except this note. Still not done: committing the two files, pointing `~/.claude/settings.json` at the script (Kevin's step) and updating the README once it is installed.
+
 ## Why
 
 The PreToolUse (Bash) hook in `~/.claude/settings.json` is one jq and grep line over the whole command text:
