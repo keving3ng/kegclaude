@@ -2,6 +2,8 @@
 
 AGENTCONFIG-50, 2026-12-18. A proposal for Kevin's review. No branch protection, ruleset, merge setting, workflow, runner or Bullpen config was changed. All the GitHub facts below were read without changing anything, with the token this run had. Implementation goes in follow-up tickets (listed at the end).
 
+Revised 2026-12-19: the GitHub facts were read again. Repo settings are unchanged. One thing is new: vivisualizer's CI has run on a self-hosted Jonas runner since 2026-12-18 (see "Actions minutes and INFRA-160").
+
 Kevin's ask: agents open PRs that merge on their own once CI is green and review passes, so he never clicks squash-and-merge.
 
 ## Summary
@@ -10,7 +12,7 @@ Kevin's ask: agents open PRs that merge on their own once CI is green and review
 - **Use GitHub auto-merge with one ruleset per repo, not a merge queue.** The ruleset on `main` requires a pull request plus two checks: the repo's CI and a new `bullpen/review` check. GitHub merges the PR when both are green.
 - **Our reviewer becomes a required check, and Codex stays advisory to start with.** Bullpen's reviewer reviews each PR and posts `bullpen/review` under an identity coordinators never hold. Codex reviews the same PR. During the pilot its findings are recorded but do not block.
 - **Pilot on overpour, then vball-tracker, then kgeng.dev.** Keg-deployed services (workbench, Bullpen itself) come later, because Bullpen refuses PR mode for Keg deploys today. Private repos (vivisualizer, keg-watch) cannot have rulesets on the current GitHub plan.
-- **The Actions-minutes problem hits the private repos, not the pilot.** On 2026-12-18 CI ran and passed on overpour, vball-tracker, kgeng.dev and bullpen, all public. vivisualizer's private CI jobs failed before any step ran. The pilot can start before INFRA-160. Private repos wait for INFRA-160 runners and a plan decision. A stalled required check is never bypassed automatically: the ticket is blocked with a plain reason.
+- **The Actions-minutes problem hits the private repos, not the pilot.** On 2026-12-18 CI ran and passed on overpour, vball-tracker, kgeng.dev and bullpen, all public. vivisualizer's private CI jobs failed before any step ran. Later the same day, vivisualizer moved its CI to a self-hosted Jonas runner, and it has passed there since. The pilot can start without INFRA-160. Private repos now wait mainly on a plan decision, because they cannot have rulesets on the current plan. A stalled required check is never bypassed automatically: the ticket is blocked with a plain reason.
 
 ## What exists today
 
@@ -40,11 +42,11 @@ INFRA-86 and INFRA-141 are not described in this repo or in the Bullpen docs thi
 | kgeng.dev | public | **yes** | "Protect Main", **disabled**: 1 approval, squash only, no deletion, no force-push | `ci.yml`, plus `claude-code-review.yml` on PRs (`ubuntu-latest`) | success |
 | bullpen | public | no | none | `test.yml` on PR and push (`ubuntu-latest`) | success |
 | workbench | public | no | none | `test.yml` on PR and push (`ubuntu-latest`) | success, then 2 failures |
-| vivisualizer | private | no | not available: "Upgrade to GitHub Pro or make this repository public" | `check.yml`, `nightly.yml` | failure: jobs have 0 steps and no runner |
+| vivisualizer | private | no | not available: "Upgrade to GitHub Pro or make this repository public" | `check.yml` (`check` and `ui-smoke` on `[self-hosted, jonas]` since 2026-12-18), `nightly.yml` | failure up to 2026-12-18 07:14 UTC (jobs had 0 steps and no runner); success on Jonas from 07:22 UTC, through 2026-12-19 |
 | keg-watch | private | no | not available (same message) | `ci.yml` | not read |
 | kegclaude | public | no | none | none | none |
 
-Branch protection itself could not be read: the API refused this token (403). Every repo allows squash merges, and none deletes branches on merge except kgeng.dev.
+Settings in this table were read again on 2026-12-19 and had not changed. Branch protection itself could not be read: the API refused this token (403). Every repo allows squash merges, and none deletes branches on merge except kgeng.dev.
 
 overpour and kgeng.dev already have a "Code Review Rules" section in `AGENTS.md` (POUR-72, SITE-89) that tells a reviewer what to block on and what to skip. The overpour section says lint, typecheck, tests and e2e "already run in CI; don't repeat their findings".
 
@@ -113,17 +115,25 @@ Each project token must also lack GitHub's Administration permission, so a coord
 
 What was observed on 2026-12-18: CI on the public repos (overpour, vball-tracker, kgeng.dev, bullpen, workbench) ran on GitHub-hosted `ubuntu-latest` and produced results. On the private vivisualizer, the newest `Check` and `ui-smoke` jobs ended `failure` with no steps and no runner assigned, which is what a job that never started looks like. The failure annotation could not be read with this token. This doc does not state GitHub's billing rules beyond what was observed.
 
+What changed after that, read on 2026-12-19:
+
+- vivisualizer PR #33, "CI: run the check job on the Jonas runner", merged 2026-12-18 06:36 UTC. Its description says it moves `check` to "the self-hosted Jonas runner (INFRA-160)". VIVI-120 (07:36 UTC) moved `ui-smoke` there too. Both jobs now use `runs-on: [self-hosted, jonas]`.
+- The jobs ran on runners named `jonas-vivisualizer-<number>`. Every `Check` run from 07:22 UTC on 2026-12-18 to the latest on 2026-12-19 passed.
+- No other repo checked uses a self-hosted runner: overpour, vball-tracker, kgeng.dev, bullpen and workbench all run on `ubuntu-latest`. The runner registrations could not be listed with this token (403), so whether the Jonas runner can serve other repos is not known.
+
+So the ticket's "INFRA-160 not built" is out of date for vivisualizer at least: a Jonas runner exists and runs its CI. Whether INFRA-160 itself is finished is open question 8.
+
 How the design handles it:
 
 1. **Pilot on public repos only.** Their CI ran today, so a required CI check does not stall them.
-2. **Private repos are out of scope until two things are true.** They need somewhere to run CI (INFRA-160 runners, or minutes after the reset), and a ruleset, which the API says needs GitHub Pro or a public repo. Until then they stay on push delivery.
+2. **Private repos are out of scope until two things are true.** They need somewhere to run CI (INFRA-160 runners, or minutes after the reset), and a ruleset, which the API says needs GitHub Pro or a public repo. vivisualizer now meets the first: its CI runs on Jonas. It still lacks the second. keg-watch's CI still names no self-hosted runner (its last runs were on 2026-12-10). Until both are true, they stay on push delivery.
 3. **A required check that never starts.** The PR watch reads the PR every 10 minutes. It blocks only on a failed check, so a check that never runs makes the PR wait with no limit. Add a stall limit: when a required check has not started for longer than a limit Kevin sets (a day is suggested), block the ticket with the plain reason "CI could not run, so this change is waiting", owner Kevin. Nothing bypasses the check. Kevin either lets it wait for the runners, or disables the ruleset himself, merges, and turns it back on.
 4. **Never weaken the gate to get unstuck.** No agent disables the ruleset, removes a required check, uses a bypass, or merges as admin. A ruleset change is Kevin's alone.
 
-How the design depends on INFRA-160 (self-hosted runners on Jonas: unblocked, not built):
+How the design depends on INFRA-160 (self-hosted runners on Jonas; the ticket says "unblocked, not built", but vivisualizer's CI has run on a Jonas runner since 2026-12-18):
 
 - **Not needed for the pilot** (public repos) or for the second and third repos.
-- **Needed for private repos' CI**, and for the gate in [ci-deterministic-checks-proposal.md](ci-deterministic-checks-proposal.md) if it moves off GitHub-hosted runners.
+- **Needed for private repos' CI**: met for vivisualizer, not yet for keg-watch. Also needed for the gate in [ci-deterministic-checks-proposal.md](ci-deterministic-checks-proposal.md) if it moves off GitHub-hosted runners.
 - **Constraints for INFRA-160 that this design adds.** On public repos, a self-hosted runner can be handed jobs from fork PRs, which would run a stranger's code on Jonas. Keep public repos on GitHub-hosted runners, or limit Jonas runners to private repos. Runners run as a non-root user, because there is no root access on Jonas. A runner outage looks like a check that never started, so it falls under the stall limit above.
 
 ## Pilot and order
@@ -135,7 +145,7 @@ How the design depends on INFRA-160 (self-hosted runners on Jonas: unblocked, no
 | 3 | **kgeng.dev** | Public; auto-merge is already allowed and a ruleset is drafted (disabled). This is Kevin's public site, so it goes after two quieter repos. | Edit the drafted ruleset: replace "1 approval" with the two required checks. |
 | 4 | **workbench** | Keg-deployed. | The Bullpen "deploy after merge" step for Keg services is built. |
 | 5 | **bullpen** | Self-deploys through Keg, and its revert path pushes main. | The revert-as-PR change is built, and Kevin has reviewed the high-risk list for the PR reviewer. |
-| — | vivisualizer, keg-watch | Private. | INFRA-160 runners and a decision on the GitHub plan. |
+| — | vivisualizer, keg-watch | Private. | A decision on the GitHub plan (open question 4). vivisualizer's CI already runs on Jonas; keg-watch's does not yet. |
 | — | kegclaude and other `docs` projects | Bullpen refuses PR mode for docs projects, and their docs-only check already gates every push. | Stay on push delivery. |
 
 **Pilot exit criteria** (overpour, suggested length two weeks or 10 PRs, whichever comes later):
@@ -181,6 +191,7 @@ Rollback never needs the agents: disabling a ruleset and flipping `delivery` bac
 5. Does auto-merge need anything from Workbench or Leon? For example, should Kevin's morning brief list PRs waiting on a stalled check?
 6. kgeng.dev's `claude-code-review.yml`: keep it, or remove it once `bullpen/review` runs there?
 7. Are the project tokens (`github-token-<name>`) fine-grained, limited to one repo, and without Administration permission? The design relies on it.
+8. INFRA-160: is the Jonas runner that vivisualizer has used since 2026-12-18 the finished INFRA-160, or a first step? Is it registered to vivisualizer only (its runner names suggest so) or able to take jobs from other repos? Who restarts it after an outage? The stall limit and the private-repo plan depend on the answers.
 
 ## Follow-up work (not filed; listed for Kevin)
 
@@ -189,5 +200,5 @@ Rollback never needs the agents: disabling a ruleset and flipping `delivery` bac
 3. **Bullpen: Codex capture**: read Codex comments on merged PRs as untrusted content and file findings with label `release-finding`.
 4. **Bullpen: deploy after merge for `keg` projects**, so PR mode can be allowed for them.
 5. **Bullpen: revert-as-PR** for "Holding one change", before Bullpen's own repo moves to PR delivery.
-6. **INFRA-160 notes**: the public-repo and fork-PR constraint and the non-root runner constraint above.
+6. **INFRA-160 notes**: the public-repo and fork-PR constraint and the non-root runner constraint above, and recording INFRA-160's real state now that vivisualizer's CI runs on Jonas (open question 8).
 7. **Per-repo settings** (overpour, then vball-tracker, then kgeng.dev), each after Kevin's approval.
