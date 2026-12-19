@@ -58,6 +58,7 @@ Not built yet. What it should be, in the kit's existing pattern (see `slopkit/RE
 
 - `slopkit/tests/test_conventions.py` caps `conventions.md` at 66 lines and 3,889 bytes. The file was already over both before this change (67 lines, 4,499 bytes); this change adds bytes. The cap, or the file, needs a decision.
 - Whether a license header some repo may need counts as an exemption. None was found in this repo.
+- Whether test inputs count as an exemption. The audit below found two cases that must keep comment text: fixture files under `slopkit/tests/fixtures/` that test a comment rule, and strings in tests such as `"# TODO: handle UTF-8\n"`. Strings are not comments, so a parser-based rule skips them. The fixture files are real comments. They need either a row in the exemptions table or an ignore path in the rule's config. Until Kevin decides, the table above stays the full list.
 
 ## kegclaude audit (AGENTCONFIG-48)
 
