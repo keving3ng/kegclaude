@@ -2,6 +2,8 @@
 
 AGENTCONFIG-45, 2026-12-18. This proposal is for Kevin's review. The script and its tests are in the diff below. The diff is not committed, because this run may change documentation only. No worktree in any repository was listed or removed by this run.
 
+Re-checked 2026-12-19 on current `main`: the diff below still applies with `git apply --check`, and `python3 -m unittest scripts/tests/test_worktree_cleanup.py` ran 6 tests, OK (Python 3.11.2, git 2.39.5). The diff was then reverted; nothing was committed except this note. Still not done: committing the two files, and the listings for Workbench, jonas-config and Bullpen (see below).
+
 ## Why
 
 Finished work leaves worktrees behind: about 24 for Workbench, 24 for jonas-config and more than 20 for Bullpen on 15 December (figures from the ticket). Kevin has given standing permission to remove merged, clean ones, but there is no safe tool for it.
