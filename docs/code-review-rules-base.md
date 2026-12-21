@@ -17,13 +17,15 @@ Every finding carries a command or test that reproduces it. A finding without on
 
 - **Wrong behaviour**: the change does not do what the ticket asks, or breaks something that worked. Correctness comes before everything below.
 - **Checks fail**: a CI step or `<check command>` fails, or the change turns off, suppresses or loosens a check to get through.
-- **Untested behaviour change**: new or changed behaviour without a test, a bug fix without a regression test that names the bug and fails without the fix, or a test that would pass without the change.
+- **Untested behaviour change**: new or changed behaviour with no new test, no cited existing test that would fail if it broke, and no stated reason it needs none; a bug fix without a regression test that names the bug and fails without the fix; or a new test that would pass without the change.
+- **Unique coverage cut**: a contract, security or regression test removed or weakened without naming the deleted code it guarded, the retired contract, or another test that catches the same failure.
 - **Secrets**: a key, token, password, `.env` value or credential in code, config, tests, logs, error messages or API responses.
 - **Swallowed errors**: an empty catch, a catch that only returns, continues or ignores the error, or an error that is lost instead of returned, logged with context or shown to the user.
 
 ### Must fix (not blockers on their own)
 
 - **Unrelated changes**: edits, refactors or new dependencies the ticket did not ask for. Ask for them to be removed, and suggest a follow-up ticket instead.
+- **Test with no distinct failure**: a new test that catches no failure an existing test does not already catch. Cite the existing test and ask for the new one to be removed. Never ask for more tests without naming the failure that is not caught.
 
 ### Not blockers (comment only)
 
@@ -48,6 +50,7 @@ The base holds the six rules the ticket names. All but the first are already in 
 | Correctness first | Ticket. Not stated as a review rule in any of the four repo sections. |
 | No unrelated changes | overpour, vivisualizer and kegrun list refactors outside the ticket as comment only, not blockers; kegrun blocks a new runtime dependency the ticket did not ask for. The base puts unrelated changes under Must fix, between those two (see open questions). |
 | A test for each behaviour change | conventions.md `Tests`; overpour, kgeng.dev, vivisualizer and kegrun all block a bug fix without a regression test. |
+| Test value: cited test or stated no-test reason accepted, unique coverage kept, no test with no distinct failure | [test-value-rules.md](test-value-rules.md) (AGENTCONFIG-53), building on conventions.md `Tests`. |
 | No secrets in code or logs | All four repo sections. |
 | Errors surfaced, not swallowed | conventions.md `Error Handling` and Judgment ("Surface errors at the boundary"); overpour and vivisualizer. |
 | What counts as a blocker | The Blockers / Not blockers split all four repos use, plus [review-finding-format.md](review-finding-format.md). |

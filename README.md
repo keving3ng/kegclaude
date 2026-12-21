@@ -149,6 +149,8 @@ Edit either source file in kegclaude and every future session picks it up automa
 
 `conventions.md` includes the shared testing rules (behaviour via public interfaces, no duplicate or trivial tests, table-driven cases, named regression tests, tests that fail without their change, and a suite-size check when adding many tests), so they apply to every Claude Code session and project.
 
+The shared test-value rules for authors and reviewers are in [docs/test-value-rules.md](docs/test-value-rules.md): each new test names a failure no existing test catches, a cited existing test or a stated no-test reason is accepted, unique contract, security and regression tests are kept, there are no test quotas, and a temporary suite ceiling must name its exit. The `conventions.md` `Tests` line points to it for Claude, and the base Code Review Rules carry it to Codex and other reviewers through each repo's `AGENTS.md`.
+
 `conventions.md` opens with the rule that Kevin makes decisions and never reviews code: agents ask only about what Kevin gets, who can see it, what it costs or what can't be undone, in plain words and combined into one question. It replaced the earlier opening line that Kevin does not actively review generated code.
 
 `conventions.md` bans comments and docstrings in code, tests, shell, YAML and Dockerfiles, with the exemptions and the planned lint rule in `docs/no-comments-rule.md`. Until that rule is built, the line sits under Judgment.
@@ -214,5 +216,6 @@ Facts Claude carries between sessions live in `~/.claude/projects/*/memory/` (on
 | `kegclaude/scripts/render_env_reference.py` | Regenerates the environment block in this README (`--check` in CI) |
 | `kegclaude/startup-context-audit.md` | What each new chat loads at startup, and what to trim |
 | `kegclaude/docs/code-review-rules-base.md` | Base `## Code Review Rules` section that every repo's `AGENTS.md` starts from; repos add their own rules below it |
+| `kegclaude/docs/test-value-rules.md` | When a test is worth adding or keeping: distinct failure, existing-coverage check, red/green, protected coverage, no quotas, ceilings, triggers |
 | `kegclaude/docs/review-finding-format.md` | Review finding format: each finding carries a reproduce command, or is labelled unverified and does not block; with a sample review |
 | `kegclaude/docs/unhobbling-harness-research.md` | Audit of this setup against the "Unhobbling agent harnesses" post: which limits to keep, which to drop |
