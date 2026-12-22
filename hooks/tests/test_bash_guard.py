@@ -1,0 +1,160 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+HOOK = Path(__file__).resolve().parent.parent / "bash_guard.py"
+SPEC = importlib.util.spec_from_file_location("bash_guard", HOOK)
+guard = importlib.util.module_from_spec(SPEC)
+sys.modules["bash_guard"] = guard
+SPEC.loader.exec_module(guard)
+
+CWD = "/Users/kevingeng/code/kegclaude"
+
+CASES = [
+    ("rg -n 'git branch -d' docs/", None),
+    ("rg 'rm -rf|git push --force|drop table|reset --hard|git clean -f' README.md", None),
+    ("git commit -m 'guard: deny git push --force and rm -rf'", None),
+    ("cat <<'EOF' > notes.md\ngit reset --hard\nEOF", None),
+    ("git commit -m \"$(cat <<'EOF'\nAllow git branch -d; deny git branch -D and git push --force\nEOF\n)\"", None),
+    ("git branch -d feature-x", None),
+    ("git branch --delete feature-x", None),
+    ("git -C ../other branch -d done", None),
+    ("git worktree remove ../kegclaude--AGENTCONFIG-12", None),
+    ("git push origin feature-x", None),
+    ("git push --force-with-lease origin feature-x", None),
+    ("git push --force-with-lease origin HEAD:feature-x", None),
+    ("git reset --soft HEAD~1", None),
+    ("git clean -n", None),
+    ("git stash list", None),
+    ("git stash push -u -m AGENTCONFIG-12-wip", None),
+    ("git stash apply 3f2c1ab", None),
+    ("git checkout -b feature-x", None),
+    ("git checkout -- src/app.py", None),
+    ("git restore --staged .", None),
+    ("git restore src/app.py", None),
+    ("rm -rf /tmp/build-42", None),
+    ("rm -r build", None),
+    ("sqlite3 app.db 'select count(*) from users'", None),
+    ("rm -rf node_modules", "rm -rf"),
+    ("rm -rf /", "rm -rf"),
+    ("rm -fr ~/code", "rm -rf"),
+    ("rm -r -f src", "rm -rf"),
+    ("sudo rm -rf /var/lib/app", "rm -rf"),
+    ("rm -rf /tmp", "rm -rf"),
+    ("rm -rf /tmp/../etc", "rm -rf"),
+    ("rm -rf \"$HOME/x\"", "rm -rf"),
+    ("find . -name '*.pyc' | xargs rm -rf", "rm -rf"),
+    ("find src -type d -exec rm -rf {} +", "rm -rf"),
+    ("echo $(rm -rf src)", "rm -rf"),
+    ("bash -c 'cd /srv && rm -rf data'", "rm -rf"),
+    ("ssh jonas 'rm -rf /srv/app'", "rm -rf"),
+    ("git push --force origin main", "push --force"),
+    ("git push -f", "push --force"),
+    ("git push origin feature-x --force", "push --force"),
+    ("git push origin +main", "push --force"),
+    ("git push --force-with-lease", "push --force-with-lease"),
+    ("git push --force-with-lease origin main", "push --force-with-lease"),
+    ("git push --force-with-lease origin HEAD", "push --force-with-lease"),
+    ("git reset --hard", "reset --hard"),
+    ("git reset --hard origin/main", "reset --hard"),
+    ("cd repo && git reset --hard HEAD~3", "reset --hard"),
+    ("git clean -f", "clean -f"),
+    ("git clean -fdx", "clean -f"),
+    ("git branch -D feature-x", "git branch -D"),
+    ("git branch -d -f feature-x", "git branch -D"),
+    ("git branch --delete --force feature-x", "git branch -D"),
+    ("git stash", "git stash"),
+    ("git stash -u", "git stash"),
+    ("git stash pop", "git stash pop"),
+    ("git stash drop", "git stash drop"),
+    ("git stash clear", "git stash drop"),
+    ("git checkout -- .", "discard whole tree"),
+    ("git checkout .", "discard whole tree"),
+    ("git checkout HEAD -- .", "discard whole tree"),
+    ("git restore .", "discard whole tree"),
+    ("git restore --staged --worktree :/", "discard whole tree"),
+    ("git worktree remove --force ../old", "worktree remove --force"),
+    ("psql -c 'DROP TABLE users'", "drop table"),
+    ("sqlite3 app.db 'drop table users;'", "drop table"),
+    ("echo 'DROP TABLE users;' | psql app", "drop table"),
+    ("docker exec db psql -U app -c 'drop table users'", "drop table"),
+    ("psql app <<'SQL'\nDROP TABLE users;\nSQL", "drop table"),
+    ("echo 'unterminated rm -rf x", "unparsed"),
+]
+
+LEGACY_ALTERNATIVES = ["rm -rf", "git push.*--force", "drop table", "reset --hard", "git clean -f", "git branch -D"]
+
+
+def rules(command: str) -> set[str]:
+    return {denial.rule for denial in guard.check(command, CWD)}
+
+
+def run_hook(payload: object) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, str(HOOK)], input=json.dumps(payload), capture_output=True, text=True, check=False)
+
+
+class BashGuardTableTest(unittest.TestCase):
+    def test_table(self) -> None:
+        for command, rule in CASES:
+            with self.subTest(command=command):
+                self.assertEqual(rules(command), {rule} if rule else set())
+
+    def test_table_is_large_enough(self) -> None:
+        self.assertGreaterEqual(len(CASES), 30)
+
+    def test_every_legacy_pattern_still_denied(self) -> None:
+        for alternative in LEGACY_ALTERNATIVES:
+            with self.subTest(pattern=alternative):
+                denied = [c for c, rule in CASES if rule and re.search(alternative, c, re.IGNORECASE)]
+                self.assertTrue(denied, alternative)
+
+    def test_every_denial_says_what_to_do(self) -> None:
+        for command, rule in CASES:
+            if rule:
+                with self.subTest(command=command):
+                    for denial in guard.check(command, CWD):
+                        self.assertRegex(denial.reason, r"^Refused: ")
+                        self.assertRegex(denial.reason, r"ask Kevin")
+
+    def test_branch_capital_d_names_the_merged_only_command(self) -> None:
+        reason = guard.check("git branch -D feature-x")[0].reason
+        self.assertIn("`git branch -d` (merged only); if it refuses, ask Kevin", reason)
+
+
+class AuditFalsePositiveRegressionTest(unittest.TestCase):
+    def test_rg_pattern_with_git_branch_d_is_allowed(self) -> None:
+        command = "rg -n 'git branch -d' docs/"
+        self.assertTrue(guard.LEGACY_PATTERN.search(command))
+        self.assertEqual(guard.check(command, CWD), [])
+
+
+class HookProtocolTest(unittest.TestCase):
+    def test_denied_command_prints_deny_decision(self) -> None:
+        result = run_hook({"tool_name": "Bash", "tool_input": {"command": "git branch -D x"}, "cwd": CWD})
+        decision = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(decision["hookEventName"], "PreToolUse")
+        self.assertEqual(decision["permissionDecision"], "deny")
+        self.assertIn("git branch -d", decision["permissionDecisionReason"])
+
+    def test_allowed_command_prints_nothing(self) -> None:
+        result = run_hook({"tool_name": "Bash", "tool_input": {"command": "git branch -d x"}, "cwd": CWD})
+        self.assertEqual((result.returncode, result.stdout), (0, ""))
+
+    def test_relative_rm_inside_tmp_uses_payload_cwd(self) -> None:
+        result = run_hook({"tool_name": "Bash", "tool_input": {"command": "rm -rf build"}, "cwd": "/tmp/scratch"})
+        self.assertEqual((result.returncode, result.stdout), (0, ""))
+
+    def test_unreadable_payload_prints_nothing(self) -> None:
+        result = subprocess.run([sys.executable, str(HOOK)], input="not json", capture_output=True, text=True, check=False)
+        self.assertEqual((result.returncode, result.stdout), (0, ""))
+
+
+if __name__ == "__main__":
+    unittest.main()
