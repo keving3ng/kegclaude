@@ -110,7 +110,7 @@ Command: `bash ~/.claude/statusline.sh`
 | PostToolUse | `Write\|Edit` | `/Users/kevingeng/.cargo/bin/lint-on-write` |
 | PostToolUse | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 | PreCompact | any | `echo '{"systemMessage": "Before compacting: preserve current task state, open questions, file paths in progress, and key decisions."}'` |
-| PreToolUse | `Bash` | `cmd=$(jq -r '.tool_input.command // empty'); if echo "$cmd" \| grep -qiE '(rm -rf\|git push.*--force\|drop table\|reset --hard\|git clean -f\|g...` |
+| PreToolUse | `Bash` | `python3 /Users/kevingeng/code/kegclaude/hooks/bash_guard.py` |
 | PreToolUse | `Bash` | `jq -r '"[" + (now \| strftime("%H:%M:%S")) + "] " + (.tool_input.command // "")' >> ~/.claude/bash-history.log 2>/dev/null \|\| true` |
 | PreToolUse | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 | SessionEnd | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
