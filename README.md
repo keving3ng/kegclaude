@@ -133,6 +133,8 @@ none configured in settings.json
 | Skill | Description |
 |---|---|
 | `deslopify` | Review copy for AI-sounding writing. Use only when the user says "deslopify". |
+| `hello-im-back` | Catch Kevin up after time away - progress, important things, then a list of what you need from Kevin. Use when Kevin says "hello im back", "im back", "good morning" or asks what happened while they were away. |
+| `im-going-to-bed` | Set up and run unattended overnight work - ask Kevin for everything needed up front, print a short plan, then work autonomously until morning. Use when Kevin says "im going to bed", "going to sleep", "work overnight"... |
 <!-- generated:env:end -->
 
 ## Global Context (`~/.claude/CLAUDE.md`)
