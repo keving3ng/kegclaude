@@ -92,6 +92,10 @@ About 300 comment and docstring lines in tracked code files, outside `slopkit/te
 
 No comment was found that hides wrong code. The two stale ones are the size cap in `test_conventions.py` and possibly the review table in `check_live_instructions.py`.
 
+### Re-check on 2026-12-22
+
+Since the audit, six code files have been added on `main`. No other code file has changed, so the table above still holds. The new files are `hooks/bash_guard.py`, `hooks/detect_correction.py`, `hooks/tests/test_bash_guard.py`, `hooks/tests/test_detect_correction.py`, `skills/correction-to-check/ticket.py` and `skills/correction-to-check/test_ticket.py`. A tokenizer and AST scan found no `#` comments and no docstrings in them. The only exceptions are the shebang lines at the top of the three scripts, and those are exempt. These files need no clean-up. `conventions.md` is now 67 lines and 4,983 bytes, so it is still over the cap in `test_conventions.py`.
+
 ### Test state on 2026-12-18
 
 `python3 -m unittest discover -s tests` in `slopkit/` ran 86 tests: 4 failures and 2 errors. All six report that the kit's dev dependencies are missing (`npm ci` in `slopkit/` was not run), so the conventions size cap above was not tested in this run. Ruff and cargo were not installed, so the Python lint and the Rust tests did not run.
