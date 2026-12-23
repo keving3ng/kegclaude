@@ -54,6 +54,20 @@ Not built yet. What it should be, in the kit's existing pattern (see `slopkit/RE
 
 `conventions.md` is imported by the global `CLAUDE.md` in every session (see the README), so its bullet already tells every agent not to add comments. A one-line pointer in each active repo's `AGENTS.md` or `CLAUDE.md` is left to the per-repo sub-tickets.
 
+## New projects (AGENTCONFIG-49)
+
+AGENTCONFIG-49, 2026-12-23. That ticket asks for new projects to get the no-comment rule, its lint config and the agent instruction when they are created. **No new-project scaffold exists.** This run searched kegclaude's `main` and every saved `bullpen-saved/*` branch and found no template repo, scaffold or setup script that creates a repo. The same gap is recorded in [code-review-rules-base.md](code-review-rules-base.md#new-project-scaffold). As the ticket says to do when no scaffold exists, the run stopped there.
+
+What a new project gets today:
+
+- **Agent rule:** `conventions.md` already carries the no-comment bullet under Judgment. Every session imports it through the global `CLAUDE.md`, so an agent working in a new repo has the rule from the first session. No change was needed.
+- **Lint config:** `slopkit/sync.py sync` seeds `eslint.config.js`, `ruff.toml` and `slop.config.json` from `slopkit/templates/` into a repo that already exists ([slopkit/README.md](../slopkit/README.md), "Adopt the kit in a repo"). It does not create the repo or its `AGENTS.md`. The no-comment lint rule is not built yet (see "Lint rule" above). Once it is in the kit, a repo that adopts the kit picks it up through those templates with no extra step.
+
+Left for a run that may change code or instruction files:
+
+1. Build the lint rule as specified above.
+2. Decide whether a scaffold should exist. If it should, build it to run `sync.py sync` and write an `AGENTS.md` that points at `conventions.md`. Then add a dry run: create a fresh project, add a commented file, and show `slop.py check` failing on it.
+
 ## Open questions
 
 - `slopkit/tests/test_conventions.py` caps `conventions.md` at 66 lines and 3,889 bytes. The file was already over both before this change (67 lines, 4,499 bytes); this change adds bytes. The cap, or the file, needs a decision.
