@@ -81,6 +81,8 @@ class Hook(unittest.TestCase):
             "ssh git@github.com",
             "curl https://workbench.keglab.dev",
             "env -i make",
+            "git commit -m 'fix: thing\n\nrefuses ssh root@jonas' && git push",
+            "# don't\necho '{\"command\":\"ssh root@192.168.0.126 id\"}'",
             "ssh -J bastion me@jonas.local",
             "ssh otherhost 'echo root@jonas'",
             "docker run -e CONTACT=root@tower img",

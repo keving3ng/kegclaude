@@ -25,17 +25,38 @@ def targets_jonas(words: list[str]) -> bool:
     return any(match is not None and is_jonas(match.group(1)) for match in matches)
 
 
+def flatten(text: str) -> str:
+    out: list[str] = []
+    quote = ""
+    previous = " "
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and quote != "'":
+            pair = text[index : index + 2]
+            out.append("" if pair == "\\\n" else pair)
+            previous = "x"
+            index += 2
+            continue
+        if quote:
+            quote = "" if char == quote else quote
+        elif char in "'\"":
+            quote = char
+        elif char == "#" and previous in " \t\n;&|(":
+            end = text.find("\n", index)
+            index = len(text) if end == -1 else end
+            continue
+        out.append(" ; " if char == "\n" and not quote else char)
+        previous = char
+        index += 1
+    return "".join(out)
+
+
 def tokenize(text: str) -> list[str]:
-    lines = text.replace("\\\n", "").split("\n")
-    tokens: list[str] = []
-    for line in lines:
-        lexer = shlex.shlex(line, posix=True, punctuation_chars=";&|()<>")
-        lexer.whitespace_split = True
-        lexer.commenters = ""
-        words = list(lexer)
-        comment = next((index for index, word in enumerate(words) if word.startswith("#")), len(words))
-        tokens += [*words[:comment], ";"]
-    return tokens
+    lexer = shlex.shlex(flatten(text), posix=True, punctuation_chars=";&|()<>")
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    return list(lexer)
 
 
 def logs_in_as_root_to_jonas(words: list[str]) -> bool:
