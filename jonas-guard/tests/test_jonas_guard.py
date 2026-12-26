@@ -64,6 +64,11 @@ class Hook(unittest.TestCase):
             "ssh -o ProxyCommand=none -l root jonas",
             "tailscale ssh root@jonas",
             "rsync -a x root@192.168.0.126:/tmp/",
+            "true # note\nssh root@jonas id",
+            "ssh \\\n  root@jonas id",
+            "if true; then ssh root@jonas id; fi",
+            "find . -exec scp {} root@jonas: ;",
+            "ssh -vF /dev/null -oUser=root jonas",
             "bash <<'E'\nssh root@jonas id\nE",
         ):
             with self.subTest(command=command):
@@ -105,11 +110,15 @@ class RealSsh(unittest.TestCase):
 
             self.assertIn("\nproxycommand ", resolved("root@192.168.0.126", agent=True))
             self.assertIn("\nproxycommand ", resolved("root@jonas", agent=True))
+            own = Path(folder) / "own"
+            own.write_text(config.read_text() + "Host *\n  ProxyCommand /usr/bin/nc %h %p\n")
+            self.assertIn("Refused", resolved("root@jonas", agent=True, path=own))
             self.assertNotIn("\nproxycommand ", resolved("git@192.168.0.126", agent=True))
             self.assertIn("hostname example.org", resolved("kept", agent=True))
             (Path(folder) / "alias").write_text(config.read_text() + "Host nas\n  HostName 192.168.0.126\n  User root\n")
             self.assertIn("\nproxycommand ", resolved("nas", agent=True, path=Path(folder) / "alias"))
             self.assertEqual(1, config.read_text().count("Match final user root"))
+            self.assertEqual(1, config.read_text().count("Match user root"))
 
 
 if __name__ == "__main__":

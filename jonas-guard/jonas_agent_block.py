@@ -47,7 +47,7 @@ def is_jonas(host: str) -> bool:
 
 def process_table(column: str) -> dict[int, tuple[int, str]]:
     listing = subprocess.run(
-        ["/bin/ps", "-A", "-o", f"pid=,ppid=,{column}="], capture_output=True, text=True, check=True, timeout=10
+        ["/bin/ps", "-A", "-o", f"pid=,ppid=,{column}="], capture_output=True, text=True, errors="replace", check=True, timeout=10
     ).stdout
     table: dict[int, tuple[int, str]] = {}
     for line in listing.splitlines():

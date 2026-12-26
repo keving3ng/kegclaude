@@ -17,11 +17,15 @@ fi
 backup="$config.before-jonas-block"
 cp -p "$config" "$backup"
 new="$(mktemp "$ssh_dir/config.XXXXXX")"
-{
-  printf '%s\n' "$marker"
+block() {
+  printf '%s\n' "$1"
   printf '%s\n' "  ProxyCommand /bin/sh -c 'echo \"Refused: agents never SSH to Jonas as root. Use the Manta tools, or ask Kevin.\" >&2; exit 1'"
   printf '%s\n' "  ControlPath none"
   printf '%s\n' "  ControlMaster no"
+}
+{
+  block "${marker/Match final/Match}"
+  block "$marker"
   printf '%s\n\n' "Match all"
   cat "$backup"
 } > "$new"
