@@ -56,6 +56,10 @@ class Hook(unittest.TestCase):
     def test_refused(self) -> None:
         for command in (
             "ssh root@192.168.0.126 id",
+            "# don't\necho \"$(ssh root@jonas id)\"",
+            "true \\\n# x\nssh root@jonas id",
+            "(true)# don't\nssh root@jonas id",
+            "echo $'a\\'b'\nssh root@jonas id",
             "scp a root@jonas:/tmp/",
             "docker --host ssh://root@100.95.89.116 ps",
             "DOCKER_HOST=ssh://root@192.168.0.126 docker ps",

@@ -35,14 +35,14 @@ def flatten(text: str) -> str:
         if char == "\\" and quote != "'":
             pair = text[index : index + 2]
             out.append("" if pair == "\\\n" else pair)
-            previous = "x"
+            previous = previous if pair == "\\\n" else "x"
             index += 2
             continue
         if quote:
             quote = "" if char == quote else quote
         elif char in "'\"":
             quote = char
-        elif char == "#" and previous in " \t\n;&|(":
+        elif char == "#" and previous in " \t\n;&|()<>":
             end = text.find("\n", index)
             index = len(text) if end == -1 else end
             continue
@@ -53,7 +53,7 @@ def flatten(text: str) -> str:
 
 
 def tokenize(text: str) -> list[str]:
-    lexer = shlex.shlex(flatten(text), posix=True, punctuation_chars=";&|()<>")
+    lexer = shlex.shlex(text, posix=True, punctuation_chars=";&|()<>")
     lexer.whitespace_split = True
     lexer.commenters = ""
     return list(lexer)
@@ -89,7 +89,10 @@ def check_words(words: list[str]) -> bool:
 
 
 def check(command: str) -> bool:
-    text, bodies = split_heredocs(command)
+    raw, bodies = split_heredocs(command)
+    if "$'" in raw and targets_jonas(command.split()):
+        return True
+    text = flatten(raw)
     try:
         argvs = segments(tokenize(text))
     except ValueError:
