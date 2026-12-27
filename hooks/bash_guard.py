@@ -49,7 +49,7 @@ COMMENT_LINE = re.compile(r"(?m)^[ \t]*#.*$")
 LINE_BREAKS = frozenset("\n;&|()")
 HOME_PREFIXES = ("$HOME", "${HOME}")
 REMOTE_HOME = "/remote-home"
-SAFE_TMP_NAME = re.compile(r"/tmp/(?:[\w.-]|\$\$|\$USER)+")
+SAFE_TMP_NAME = re.compile(r"/tmp/(?:[\w.-]|\$\$)+")
 
 
 @dataclass(frozen=True)

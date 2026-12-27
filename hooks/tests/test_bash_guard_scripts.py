@@ -27,7 +27,7 @@ class ScriptGuardTest(unittest.TestCase):
 
     def test_refused_inside_script(self) -> None:
         for body in ("rm -rf dist", "if true; then rm -rf dist; fi", "for a in 1; do\n  rm -rf \\\n  dist\ndone",
-                     "f() { rm -rf ~/x; }", "ssh host 'rm -rf /srv/x'", "ssh host 'rm -rf dist'", "rm -rf /tmp/$X", "rm -rf /tmp/a$IFS/Users/x", "ssh host <<EOF\nrm -rf /srv/x\nEOF",
+                     "f() { rm -rf ~/x; }", "ssh host 'rm -rf /srv/x'", "ssh host 'rm -rf dist'", "rm -rf /tmp/$X", "rm -rf /tmp/a$USERX", "rm -rf /tmp/a$IFS/Users/x", "ssh host <<EOF\nrm -rf /srv/x\nEOF",
                      "ssh host 'git reset --hard'", "ssh host psql <<EOF\nDROP TABLE users;\nEOF", "(S=1); rm -rf /Users/x", "rm -rf $HOME/x", "echo \"$(rm -rf dist)\"",
                      "cd /Users/x/other\nrm -rf dist", "git reset --hard", "true && git clean -fd",
                      "psql db <<EOF\nDROP TABLE users;\nEOF", "bash <<EOF\nrm -rf dist\nEOF"):
