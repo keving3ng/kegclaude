@@ -27,7 +27,7 @@ class ScriptGuardTest(unittest.TestCase):
 
     def test_refused_inside_script(self) -> None:
         for body in ("rm -rf dist", "if true; then rm -rf dist; fi", "for a in 1; do\n  rm -rf \\\n  dist\ndone",
-                     "f() { rm -rf ~/x; }", "(S=1); rm -rf /Users/x", "rm -rf $HOME/x", "echo \"$(rm -rf dist)\"",
+                     "f() { rm -rf ~/x; }", "ssh host 'rm -rf /srv/x'", "(S=1); rm -rf /Users/x", "rm -rf $HOME/x", "echo \"$(rm -rf dist)\"",
                      "cd /Users/x/other\nrm -rf dist", "git reset --hard", "true && git clean -fd",
                      "psql db <<EOF\nDROP TABLE users;\nEOF", "bash <<EOF\nrm -rf dist\nEOF"):
             with self.subTest(body=body):
@@ -36,7 +36,7 @@ class ScriptGuardTest(unittest.TestCase):
     def test_allowed_inside_script(self) -> None:
         for body in ("# rm -rf dist", "echo 'rm -rf dist'", 'd=$(mktemp -d)\nrm -rf "$d"',
                      'cd "$(mktemp -d)"\nrm -rf dist\ngit reset --hard', "cd /tmp/x\nrm -rf dist",
-                     'git -C "$repo" reset --hard', "git status 2>&1 | head"):
+                     'git -C "$repo" reset --hard', "ssh host \"rm -rf '${DIR}'\"", "git status 2>&1 | head"):
             with self.subTest(body=body):
                 self.assertEqual(self.rules("bash F/f.sh", body + "\n"), [])
 

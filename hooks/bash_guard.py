@@ -568,6 +568,11 @@ class Scan:
                 if basename(argv[0]) in CD_WORDS:
                     here = change_directory(argv[1:], here)
                     continue
+                if script and basename(argv[0]) == "ssh":
+                    remote = ssh_remote(argv[1:])
+                    if remote and depth < SCRIPT_MAX_DEPTH:
+                        self.command(remote, None, script, depth + 1)
+                    continue
                 if script:
                     found, db = script_argv_denials(argv, here)
                     self.refuse(script, line, found)
