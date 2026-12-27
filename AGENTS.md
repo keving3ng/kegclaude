@@ -17,6 +17,7 @@ Every finding carries a command or test that reproduces it. A finding without on
 
 - **Unrelated changes**: edits, refactors or new dependencies the ticket did not ask for. Ask for them to be removed, and suggest a follow-up ticket instead.
 - **Test with no distinct failure**: a new test that catches no failure an existing test does not already catch. Cite the existing test and ask for the new one to be removed. Never ask for more tests without naming the failure that is not caught.
+- **Extraction that hides the flow**: a new module or wrapper that only forwards calls, takes the caller's whole set of dependencies, or moves the order of steps or a decision out of the orchestrator (`docs/modular-orchestration.md` in kegclaude).
 
 ### Not blockers (comment only)
 

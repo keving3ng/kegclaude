@@ -52,7 +52,7 @@ The same conventions, set in `slopkit/ruff.toml` (vendored to `tools/slopkit/ruf
 
 ## Judgment
 
-- **One responsibility per function** — if it does two things, split it
+- **One responsibility per function** — if it does two things, split it. Extract a module only for a responsibility that changes on its own; order of steps and decisions stay in the caller (`docs/modular-orchestration.md` in kegclaude)
 - **Names explain intent, not implementation** — `getUserById`, `isEligible`
 - **Surface errors at the boundary** where the user or caller can act on them; log with context before re-throwing
 - **Explicit state** — mutations and side effects are obvious from the call site
