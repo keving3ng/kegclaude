@@ -69,6 +69,8 @@ The ticket asks for this section to go into the new-project scaffold. **No scaff
 
 When a scaffold is built, its `AGENTS.md` template should hold the base section above and link back to this doc. That has to be done by whoever builds the scaffold. This doc cannot add the link because the scaffold does not exist.
 
+Update, 2026-12-27 (AGENTCONFIG-55): Bullpen's prototype design names a starter template for prototypes only, `keg-protos/proto-template`. It could not be read, so whether it has the base section is unknown. Ordinary new repos still have no scaffold.
+
 ## Existing repo sections and the review-rules tickets
 
 Read with `gh api` on 2026-12-18 (`AGENTS.md` on each repo's default branch):
@@ -80,6 +82,8 @@ Read with `gh api` on 2026-12-18 (`AGENTS.md` on each repo's default branch):
 | vivisualizer | yes | Blockers, Must fix, Tests expected, Not blockers |
 | kegrun | yes | Blockers, Tests expected, Not blockers |
 | bullpen, workbench, vball-tracker, keg-watch, boardroom, matchamap | no | |
+
+A newer check of these and other repos, from 2026-12-27, is in [modular-orchestration-coverage.md](modular-orchestration-coverage.md).
 
 Each existing section, and each new one, can be rewritten as the base plus the rules that apply only to that repo.
 

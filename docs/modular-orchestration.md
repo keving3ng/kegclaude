@@ -33,8 +33,12 @@ No line counts, no required wrappers, and no rewrite of existing code to match. 
 
 | Who | How it gets the rule | State |
 |---|---|---|
-| Claude, writing, any repo | The Judgment line in `conventions.md`, which `~/.claude/CLAUDE.md` imports | Live once the `~/code/kegclaude` checkout has this commit |
+| Claude, writing, sessions with Kevin's `~/.claude` | The Judgment line in `conventions.md`, which `~/.claude/CLAUDE.md` imports | Live once the `~/code/kegclaude` checkout has this commit |
+| Claude, writing, Bullpen coordinators | Only the repo's own `CLAUDE.md` and what it imports; the run's home has no `conventions.md` | Not covered yet |
 | Reviewers, kegclaude | `AGENTS.md` | Live once merged |
-| Reviewers, other repos with `## Code Review Rules` | The base in [code-review-rules-base.md](code-review-rules-base.md) | Each repo's section needs the new bullet copied in (AGENTCONFIG-55) |
-| Codex, writing | `~/.codex/AGENTS.md` and each repo's `AGENTS.md`; neither imports `conventions.md` | Not covered yet (AGENTCONFIG-55) |
-| New repos | No scaffold exists; they start from the base above when they add `AGENTS.md` | Same gap as AGENTCONFIG-49 |
+| Reviewers, other repos with `## Code Review Rules` | The base in [code-review-rules-base.md](code-review-rules-base.md) | Each repo's section needs the new bullet copied in; none had it on 2026-12-27 |
+| Codex, writing | `~/.codex/AGENTS.md` and each repo's `AGENTS.md`; neither imports `conventions.md` | Not covered yet |
+| New repos | No general scaffold exists; they start from the base above when they add `AGENTS.md` | Same gap as AGENTCONFIG-49 |
+| New prototypes | The `keg-protos/proto-template` starter in Bullpen's design | Unknown: the template could not be read |
+
+The repo-by-repo check, with conflicts, exceptions and what is left, is in [modular-orchestration-coverage.md](modular-orchestration-coverage.md).
