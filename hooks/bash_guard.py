@@ -510,6 +510,8 @@ def script_operand(argv: list[str]) -> tuple[str, bool] | None:
         return (rest[0], False) if rest else None
     if head in SHELLS:
         opts, words = split_options(rest, frozenset({"-o", "-O"}))
+        if any(o.startswith("-") and o[-1:] in {"o", "O"} and len(o) > 2 for o in opts):
+            words = words[1:]
         skipped = any(set(short_flags(o)) & {"c", "n"} for o in opts)
         return (words[0], False) if words and not skipped else None
     return (argv[0], True) if "/" in argv[0] else None
@@ -533,6 +535,8 @@ def read_script(path: str, direct: bool) -> str | None:
 
 
 def checkable_rm_target(word: str, here: str | None) -> bool:
+    if word.startswith("/tmp/") and "$" in word and ".." not in word:
+        return False
     if word == "$XARGS" or word.startswith(("-", "/", "~", *HOME_PREFIXES)):
         return True
     return "$" not in word and here is not None
@@ -541,6 +545,8 @@ def checkable_rm_target(word: str, here: str | None) -> bool:
 def scratch_git(args: list[str], here: str | None) -> bool:
     opts, words = split_options(args, GIT_GLOBAL_VALUE_OPTS)
     if words[:1] == ["push"] or any(o.startswith(("--git-dir", "--work-tree")) for o in opts):
+        return False
+    if opts.count("-C") > 1:
         return False
     if "-C" in opts and args.index("-C") + 1 < len(args):
         target = expand_home(args[args.index("-C") + 1])
@@ -596,8 +602,9 @@ class Scan:
         if script and self.uses_db and DROP_TABLE.search(source):
             self.refuse(script, "DROP TABLE", [Denial("drop table", "`DROP TABLE` sent to a database client.")])
         for intro, body in bodies:
-            if heads(intro) & SHELLS:
-                self.command(body, here, script, depth)
+            intro_heads = heads(intro)
+            if intro_heads & (SHELLS | {"ssh"}):
+                self.command(body, REMOTE_HOME if "ssh" in intro_heads else here, script, depth)
 
     def refuse(self, script: str, line: str, found: list[Denial]) -> None:
         for denial in found:
@@ -611,9 +618,9 @@ class Scan:
                 self.command(words[0], here, None, depth + 1)
             return
         operand = script_operand(argv)
-        if not operand or "$" in operand[0] or depth >= SCRIPT_MAX_DEPTH:
+        if not operand or "$" in expand_home(operand[0]) or depth >= SCRIPT_MAX_DEPTH:
             return
-        path = os.path.expanduser(operand[0])
+        path = os.path.expanduser(expand_home(operand[0]))
         if not path.startswith("/"):
             base = here or self.cwd
             if not base:

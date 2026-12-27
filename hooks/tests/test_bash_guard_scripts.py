@@ -21,13 +21,13 @@ class ScriptGuardTest(unittest.TestCase):
     def test_each_way_of_running_a_script(self) -> None:
         for command in ("bash F/f.sh", "sh F/f.sh", "F/f.sh", "source F/f.sh", ". F/f.sh",
                         "cd F && ./f.sh", "cd F && bash f.sh", "bash -c 'bash F/f.sh'",
-                        "for n in 1; do bash F/f.sh; done", "env A=1 bash -x F/f.sh"):
+                        "for n in 1; do bash F/f.sh; done", "env A=1 bash -x F/f.sh", "bash -euo pipefail F/f.sh"):
             with self.subTest(command=command):
                 self.assertIn("rm -rf", self.rules(command, "rm -rf /Users/x/dist\n"))
 
     def test_refused_inside_script(self) -> None:
         for body in ("rm -rf dist", "if true; then rm -rf dist; fi", "for a in 1; do\n  rm -rf \\\n  dist\ndone",
-                     "f() { rm -rf ~/x; }", "ssh host 'rm -rf /srv/x'", "ssh host 'rm -rf dist'",
+                     "f() { rm -rf ~/x; }", "ssh host 'rm -rf /srv/x'", "ssh host 'rm -rf dist'", "ssh host <<EOF\nrm -rf /srv/x\nEOF",
                      "ssh host 'git reset --hard'", "ssh host psql <<EOF\nDROP TABLE users;\nEOF", "(S=1); rm -rf /Users/x", "rm -rf $HOME/x", "echo \"$(rm -rf dist)\"",
                      "cd /Users/x/other\nrm -rf dist", "git reset --hard", "true && git clean -fd",
                      "psql db <<EOF\nDROP TABLE users;\nEOF", "bash <<EOF\nrm -rf dist\nEOF"):
@@ -36,7 +36,7 @@ class ScriptGuardTest(unittest.TestCase):
 
     def test_allowed_inside_script(self) -> None:
         for body in ("# rm -rf dist", "echo 'rm -rf dist'", 'd=$(mktemp -d)\nrm -rf "$d"',
-                     'cd "$(mktemp -d)"\nrm -rf dist\ngit reset --hard', "cd /tmp/x\nrm -rf dist",
+                     'cd "$(mktemp -d)"\nrm -rf dist\ngit reset --hard', "cd /tmp/x\nrm -rf dist", "rm -rf /tmp/build.$$",
                      'git -C "$repo" reset --hard', "ssh host \"rm -rf '${DIR}'\"", "git status 2>&1 | head"):
             with self.subTest(body=body):
                 self.assertEqual(self.rules("bash F/f.sh", body + "\n"), [])
