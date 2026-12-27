@@ -39,6 +39,16 @@ SSH_VALUE_OPTS = frozenset("BbcDEeFIiJLlmOoPpQRSWw")
 
 ASK = "if it is really needed, ask Kevin to run it"
 
+SCRIPT_MAX_BYTES = 200_000
+SCRIPT_MAX_DEPTH = 3
+SOURCE_WORDS = frozenset({"source", "."})
+CD_WORDS = frozenset({"cd", "pushd"})
+KEYWORDS = frozenset({"do", "then", "else", "elif", "if", "while", "until", "!"})
+SHELL_SHEBANG = re.compile(r"^#!.*\b(sh|bash|zsh|dash|ash|ksh)\b")
+COMMENT_LINE = re.compile(r"(?m)^[ \t]*#.*$")
+LINE_BREAKS = frozenset("\n;&|()")
+HOME_PREFIXES = ("$HOME", "${HOME}")
+
 
 @dataclass(frozen=True)
 class Denial:
@@ -432,11 +442,189 @@ def check_command(command: str, cwd: str | None) -> tuple[list[Denial], bool]:
     return denials, uses_db
 
 
+def is_redirect_char(text: str, i: int) -> bool:
+    before = text[i - 1] if i else ""
+    after = text[i + 1] if i + 1 < len(text) else ""
+    return (text[i] in "&|" and before in {">", "<"}) or (text[i] == "&" and after == ">")
+
+
+def script_lines(text: str) -> list[str]:
+    lines: list[str] = []
+    current: list[str] = []
+    quote = ""
+    i = 0
+    while i < len(text):
+        char = text[i]
+        if char == "\\" and quote != "'":
+            pair = text[i : i + 2]
+            current.append("" if pair == "\\\n" else pair)
+            i += 2
+            continue
+        if quote:
+            quote = "" if char == quote else quote
+            current.append(char)
+        elif char in {"'", '"'}:
+            quote = char
+            current.append(char)
+        elif char == "#" and (i == 0 or text[i - 1] in " \t" or text[i - 1] in LINE_BREAKS):
+            end = text.find("\n", i)
+            i = len(text) if end == -1 else end
+            continue
+        elif char in LINE_BREAKS and not is_redirect_char(text, i):
+            lines.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+        i += 1
+    lines.append("".join(current))
+    return [line.strip() for line in lines if line.strip()]
+
+
+def without_keywords(argv: list[str]) -> list[str]:
+    while argv and argv[0] in KEYWORDS:
+        argv = argv[1:]
+    return strip_prefixes(argv)
+
+
+def change_directory(args: list[str], here: str | None) -> str | None:
+    words = [word for word in args if not word.startswith("-")]
+    if not words or "$" in words[0] or "`" in words[0]:
+        return None
+    target = os.path.expanduser(words[0])
+    if target.startswith("/"):
+        return posixpath.normpath(target)
+    return posixpath.normpath(posixpath.join(here, target)) if here else None
+
+
+def script_operand(argv: list[str]) -> tuple[str, bool] | None:
+    head, rest = basename(argv[0]), argv[1:]
+    if argv[0] in SOURCE_WORDS:
+        return (rest[0], False) if rest else None
+    if head in SHELLS:
+        opts, words = split_options(rest, frozenset({"-o", "-O"}))
+        skipped = any(set(short_flags(o)) & {"c", "n"} for o in opts)
+        return (words[0], False) if words and not skipped else None
+    return (argv[0], True) if "/" in argv[0] else None
+
+
+def read_script(path: str, direct: bool) -> str | None:
+    try:
+        if not os.path.isfile(path) or os.path.getsize(path) > SCRIPT_MAX_BYTES:
+            return None
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+    except (OSError, ValueError):
+        return None
+    if "\0" in text:
+        return None
+    if not direct:
+        return text
+    if text.startswith("#!"):
+        return text if SHELL_SHEBANG.match(text) else None
+    return text if path.endswith(".sh") else None
+
+
+def checkable_rm_target(word: str, here: str | None) -> bool:
+    if word == "$XARGS" or word.startswith(("-", "/", "~", *HOME_PREFIXES)):
+        return True
+    return "$" not in word and here is not None
+
+
+def scratch_git(args: list[str], here: str | None) -> bool:
+    opts, words = split_options(args, GIT_GLOBAL_VALUE_OPTS)
+    if words[:1] == ["push"]:
+        return False
+    if "-C" in args[: len(args) - len(words)] and opts:
+        target = args[args.index("-C") + 1]
+        return "$" in target or under_tmp(target, here)
+    return here is None or under_tmp(posixpath.join(here, "x"), None)
+
+
+def script_argv_denials(argv: list[str], here: str | None) -> tuple[list[Denial], bool]:
+    head, rest = basename(argv[0]), argv[1:]
+    if head == "git" and scratch_git(rest, here):
+        return [], False
+    if head == "rm":
+        argv = [argv[0], *[word for word in rest if checkable_rm_target(word, here)]]
+    return check_argv(argv, here)
+
+
+@dataclass
+class Scan:
+    cwd: str | None
+    seen: set[str]
+    denials: list[Denial]
+
+    def command(self, text: str, here: str | None, script: str | None, depth: int) -> None:
+        source = COMMENT_LINE.sub("", text) if script else text
+        text, bodies = split_heredocs(source)
+        uses_db = False
+        for line in script_lines(text):
+            try:
+                argvs = [without_keywords(seg) for seg in segments(tokenize(line))]
+            except ValueError:
+                argvs = []
+            for argv in filter(None, argvs):
+                if basename(argv[0]) in CD_WORDS:
+                    here = change_directory(argv[1:], here)
+                    continue
+                if script:
+                    found, db = script_argv_denials(argv, here)
+                    self.refuse(script, line, found)
+                    uses_db = uses_db or db
+                self.follow(argv, here, depth)
+            if script:
+                for inner in substitutions(line):
+                    self.command(inner, here, script, depth)
+        if script and uses_db and DROP_TABLE.search(source):
+            self.refuse(script, "DROP TABLE", [Denial("drop table", "`DROP TABLE` sent to a database client.")])
+        for intro, body in bodies:
+            if heads(intro) & SHELLS:
+                self.command(body, here, script, depth)
+
+    def refuse(self, script: str, line: str, found: list[Denial]) -> None:
+        for denial in found:
+            reason = f"Refused: the script {script} contains `{line[:80]}`. {denial.reason}"
+            self.denials.append(Denial(denial.rule, reason))
+
+    def follow(self, argv: list[str], here: str | None, depth: int) -> None:
+        opts, words = split_options(argv[1:], frozenset({"-o", "-O"}))
+        if basename(argv[0]) in SHELLS and words and any("c" in short_flags(o) for o in opts):
+            if depth < SCRIPT_MAX_DEPTH:
+                self.command(words[0], here, None, depth + 1)
+            return
+        operand = script_operand(argv)
+        if not operand or "$" in operand[0] or depth >= SCRIPT_MAX_DEPTH:
+            return
+        path = os.path.expanduser(operand[0])
+        if not path.startswith("/"):
+            base = here or self.cwd
+            if not base:
+                return
+            path = posixpath.join(base, path)
+        path = posixpath.normpath(path)
+        if path in self.seen:
+            return
+        self.seen.add(path)
+        text = read_script(path, operand[1])
+        if text is not None:
+            self.command(text, here, path, depth + 1)
+
+
+def check_scripts(command: str, cwd: str | None) -> list[Denial]:
+    scan = Scan(cwd, set(), [])
+    try:
+        scan.command(command, cwd, None, 0)
+    except (ValueError, IndexError, RecursionError):
+        return scan.denials
+    return scan.denials
+
+
 def check(command: str, cwd: str | None = None) -> list[Denial]:
     denials, uses_db = check_command(command, cwd)
     if uses_db and DROP_TABLE.search(command):
         denials.append(Denial("drop table", "Refused: `DROP TABLE` sent to a database client. If the table really must go, ask Kevin to run it."))
-    return denials
+    return denials + check_scripts(command, cwd)
 
 
 def main() -> int:
