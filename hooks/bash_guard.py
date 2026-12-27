@@ -48,6 +48,7 @@ SHELL_SHEBANG = re.compile(r"^#!.*\b(sh|bash|zsh|dash|ash|ksh)\b")
 COMMENT_LINE = re.compile(r"(?m)^[ \t]*#.*$")
 LINE_BREAKS = frozenset("\n;&|()")
 HOME_PREFIXES = ("$HOME", "${HOME}")
+REMOTE_HOME = "/remote-home"
 
 
 @dataclass(frozen=True)
@@ -486,9 +487,16 @@ def without_keywords(argv: list[str]) -> list[str]:
     return strip_prefixes(argv)
 
 
+def expand_home(word: str) -> str:
+    for prefix in HOME_PREFIXES:
+        if word == prefix or word.startswith(prefix + "/"):
+            return "~" + word[len(prefix) :]
+    return word
+
+
 def change_directory(args: list[str], here: str | None) -> str | None:
-    words = [word for word in args if not word.startswith("-")]
-    if not words or "$" in words[0] or "`" in words[0]:
+    words = [expand_home(word) for word in args if not word.startswith("-")] or [os.path.expanduser("~")]
+    if "$" in words[0] or "`" in words[0]:
         return None
     target = os.path.expanduser(words[0])
     if target.startswith("/"):
@@ -532,10 +540,12 @@ def checkable_rm_target(word: str, here: str | None) -> bool:
 
 def scratch_git(args: list[str], here: str | None) -> bool:
     opts, words = split_options(args, GIT_GLOBAL_VALUE_OPTS)
-    if words[:1] == ["push"]:
+    if words[:1] == ["push"] or any(o.startswith(("--git-dir", "--work-tree")) for o in opts):
         return False
-    if "-C" in args[: len(args) - len(words)] and opts:
-        target = args[args.index("-C") + 1]
+    if "-C" in opts and args.index("-C") + 1 < len(args):
+        target = expand_home(args[args.index("-C") + 1])
+        if target.startswith("~"):
+            return False
         return "$" in target or under_tmp(target, here)
     return here is None or under_tmp(posixpath.join(here, "x"), None)
 
@@ -554,34 +564,36 @@ class Scan:
     cwd: str | None
     seen: set[str]
     denials: list[Denial]
+    uses_db: bool = False
 
     def command(self, text: str, here: str | None, script: str | None, depth: int) -> None:
         source = COMMENT_LINE.sub("", text) if script else text
         text, bodies = split_heredocs(source)
-        uses_db = False
         for line in script_lines(text):
             try:
                 argvs = [without_keywords(seg) for seg in segments(tokenize(line))]
             except ValueError:
                 argvs = []
+                match = LEGACY_PATTERN.search(line)
+                if script and match:
+                    self.refuse(script, line, [Denial("unparsed", f"`{match.group(0)}` in a line that could not be parsed.")])
             for argv in filter(None, argvs):
                 if basename(argv[0]) in CD_WORDS:
                     here = change_directory(argv[1:], here)
                     continue
-                if script and basename(argv[0]) == "ssh":
-                    remote = ssh_remote(argv[1:])
-                    if remote and depth < SCRIPT_MAX_DEPTH:
-                        self.command(remote, None, script, depth + 1)
+                remote = ssh_remote(argv[1:]) if basename(argv[0]) == "ssh" else None
+                if script and remote and depth < SCRIPT_MAX_DEPTH:
+                    self.command(remote, REMOTE_HOME, script, depth + 1)
                     continue
                 if script:
                     found, db = script_argv_denials(argv, here)
                     self.refuse(script, line, found)
-                    uses_db = uses_db or db
+                    self.uses_db = self.uses_db or db
                 self.follow(argv, here, depth)
             if script:
                 for inner in substitutions(line):
                     self.command(inner, here, script, depth)
-        if script and uses_db and DROP_TABLE.search(source):
+        if script and self.uses_db and DROP_TABLE.search(source):
             self.refuse(script, "DROP TABLE", [Denial("drop table", "`DROP TABLE` sent to a database client.")])
         for intro, body in bodies:
             if heads(intro) & SHELLS:
@@ -608,9 +620,10 @@ class Scan:
                 return
             path = posixpath.join(base, path)
         path = posixpath.normpath(path)
-        if path in self.seen:
+        key = f"{path}\0{here}\0{operand[1]}"
+        if key in self.seen:
             return
-        self.seen.add(path)
+        self.seen.add(key)
         text = read_script(path, operand[1])
         if text is not None:
             self.command(text, here, path, depth + 1)
