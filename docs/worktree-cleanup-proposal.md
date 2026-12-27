@@ -37,6 +37,9 @@ A worktree is **removable** only when all of these hold:
 - It is not locked (`git worktree lock`).
 - Its checked-out commit is an ancestor of the remote default branch, which is read from `origin/HEAD` (for example `origin/main`). A detached HEAD is judged on its commit; the line shows `detached at <commit>`.
 - `git status --porcelain --untracked-files=all` in it is empty: nothing uncommitted and no untracked file.
+- It has no ignored file or folder other than the caches and dependencies `node_modules`, `.venv`, `venv`, `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache` and `.DS_Store`. So `.env` files, databases, build output and ignored nested repositories keep it.
+- No tracked file is marked skip-worktree or assume-unchanged, which includes sparse checkouts.
+- No running process visible to `lsof` has its working directory in it. If `lsof` cannot be run, the worktree is kept. Processes of other users are not visible.
 - It has had no git activity for 24 hours (see "Extra safety rule" below).
 
 Every other worktree is **kept**, and the line names every reason.
@@ -80,6 +83,5 @@ The tests:
 - **Merged is judged against the local `origin/<default>` ref.** A repository not fetched recently shows recently merged work as unmerged (kept, so nothing is lost).
 - **Squash-merge detection is a hint.** It matches when the default branch has one commit with exactly the branch's change. A squash commit edited during merge, or a branch merged in parts, is reported only as "not merged". Either way the worktree is kept, as the ticket asks.
 - **Branches are left in place.** Removing a worktree keeps its branch. Deleting merged branches (`git branch -d`, never `-D`) would be a separate change. Kevin to decide.
-- **Ignored files** (for example `node_modules`) do not keep a worktree, and plain `git worktree remove` deletes them with the directory. They can be rebuilt; say if that is not wanted.
 - **Worktrees with submodules** are refused by plain `git worktree remove`; the script reports git's message and moves on.
 - **24 hours of idle time** is a guess, not a measured figure.

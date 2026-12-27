@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -153,6 +155,69 @@ class WorktreeCleanupTest(unittest.TestCase):
         code, output = run(str(self.fixture.repo), "--remove", *NO_IDLE)
         self.assertEqual(code, cleanup.EXIT_FAILED)
         self.assertIn("origin/HEAD is not set", output)
+        self.assertTrue(self.fixture.path("merged").exists())
+
+    def exclude(self, *patterns: str) -> None:
+        exclude_file = self.fixture.repo / ".git" / "info" / "exclude"
+        exclude_file.write_text("".join(f"{pattern}\n" for pattern in patterns), encoding="utf-8")
+
+    def merged_line(self, *args: str) -> str:
+        _, output = run(str(self.fixture.repo), *NO_IDLE, *args)
+        return self.line_for(output, "merged")
+
+    def test_ignored_files_that_may_not_be_rebuildable_are_kept(self) -> None:
+        self.exclude(".env", "*.db", "output/", "vendored/", "node_modules")
+        merged = self.fixture.path("merged")
+        for name in (".env", "app.db", "output/result.txt", "vendored/inner/file", "node_modules"):
+            with self.subTest(name=name):
+                path = merged / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("only copy\n", encoding="utf-8")
+                if name.startswith("vendored/"):
+                    git(path.parent, "init", "-q")
+                line = self.merged_line("--remove")
+                self.assertTrue(line.startswith("kept"), line)
+                self.assertIn("may not be rebuildable", line)
+                self.assertTrue(path.exists())
+                shutil.rmtree(merged / Path(name).parts[0]) if "/" in name else path.unlink()
+
+    def test_ignored_caches_and_dependencies_do_not_keep_a_worktree(self) -> None:
+        self.exclude("node_modules/", ".venv/", "*.pyc")
+        merged = self.fixture.path("merged")
+        for name in ("node_modules/a/index.js", ".venv/bin/python", "pkg/__pycache__/m.pyc"):
+            path = merged / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("cache\n", encoding="utf-8")
+        line = self.merged_line()
+        self.assertTrue(line.startswith("removable"), line)
+
+    def test_hidden_index_entries_are_kept(self) -> None:
+        merged = self.fixture.path("merged")
+        for flag in ("skip-worktree", "assume-unchanged"):
+            with self.subTest(flag=flag):
+                git(merged, "update-index", f"--{flag}", "README.md")
+                (merged / "README.md").write_text("local only\n", encoding="utf-8")
+                line = self.merged_line("--remove")
+                self.assertTrue(line.startswith("kept"), line)
+                self.assertIn("skip-worktree or assume-unchanged", line)
+                self.assertTrue(merged.exists())
+                git(merged, "update-index", f"--no-{flag}", "README.md")
+                git(merged, "checkout", "-q", "README.md")
+
+    def test_a_worktree_holding_a_process_working_directory_is_kept(self) -> None:
+        merged = self.fixture.path("merged")
+        sleeper = subprocess.Popen([sys.executable, "-c", "input()"], cwd=merged, stdin=subprocess.PIPE)
+        try:
+            line = self.merged_line("--remove")
+        finally:
+            sleeper.communicate(b"\n")
+        self.assertIn("running process", line)
+        self.assertTrue(merged.exists())
+
+    def test_unreadable_process_list_keeps_the_worktree(self) -> None:
+        with mock.patch.object(cleanup, "PROCESS_CWD_COMMAND", ("no-such-lsof",)):
+            line = self.merged_line("--remove")
+        self.assertIn("cannot list process working directories", line)
         self.assertTrue(self.fixture.path("merged").exists())
 
     def test_script_has_no_force_flag(self) -> None:

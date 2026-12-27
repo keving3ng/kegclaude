@@ -15,6 +15,13 @@ EXIT_OK = 0
 EXIT_FAILED = 1
 UNTRACKED_PREFIX = "??"
 ACTIVITY_FILES = ("HEAD", "index", "logs/HEAD")
+IGNORED_PREFIX = "!! "
+SKIP_WORKTREE_TAG = "S"
+PROCESS_CWD_COMMAND = ("lsof", "-w", "-d", "cwd", "-F", "n")
+REBUILDABLE_NAMES = frozenset(
+    {"node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".DS_Store"}
+)
+NAMED_IN_REASON = 3
 
 
 @dataclass
@@ -113,6 +120,53 @@ def status_reasons(worktree: Worktree) -> list[str]:
     return reasons
 
 
+def is_rebuildable(root: Path, entry: str) -> bool:
+    parts = Path(entry).parts
+    if REBUILDABLE_NAMES.intersection(parts[:-1]):
+        return True
+    if parts[-1] not in REBUILDABLE_NAMES:
+        return False
+    path = root / entry
+    return parts[-1] == ".DS_Store" or path.is_dir() or path.is_symlink()
+
+
+def ignored_reasons(worktree: Worktree) -> list[str]:
+    output = git_output(worktree.path, "status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=all")
+    ignored = [item.removeprefix(IGNORED_PREFIX) for item in output.split("\0") if item.startswith(IGNORED_PREFIX)]
+    kept = [entry for entry in ignored if not is_rebuildable(worktree.path, entry)]
+    if not kept:
+        return []
+    return [f"{len(kept)} ignored path(s) that may not be rebuildable: {', '.join(kept[:NAMED_IN_REASON])}"]
+
+
+def hidden_entry_reasons(worktree: Worktree) -> list[str]:
+    entries = git_output(worktree.path, "ls-files", "-v", "-z").split("\0")
+    hidden = [entry for entry in entries if entry and (entry[0].islower() or entry[0] == SKIP_WORKTREE_TAG)]
+    if not hidden:
+        return []
+    return [f"{len(hidden)} skip-worktree or assume-unchanged file(s), whose edits git status does not show"]
+
+
+def process_directories() -> list[Path]:
+    try:
+        result = subprocess.run(
+            list(PROCESS_CWD_COMMAND), capture_output=True, text=True, check=False, timeout=GIT_TIMEOUT_SECONDS
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise GitError(f"cannot list process working directories: {error}") from error
+    directories = [Path(line[1:]).resolve() for line in result.stdout.splitlines() if line.startswith("n/")]
+    if not directories:
+        raise GitError(f"cannot list process working directories: {result.stderr.strip() or 'lsof listed none'}")
+    return directories
+
+
+def process_reasons(worktree: Worktree) -> list[str]:
+    root = worktree.path.resolve()
+    if any(directory.is_relative_to(root) for directory in process_directories()):
+        return ["a running process has its working directory here"]
+    return []
+
+
 def patch_ids(repo: Path, patch_text: str) -> set[str]:
     result = subprocess.run(
         ["git", "-C", str(repo), "patch-id", "--stable"],
@@ -181,6 +235,9 @@ def judge(repo: Path, worktree: Worktree, is_main: bool, base: str, min_idle_hou
     try:
         verdict.reasons += merge_reasons(repo, worktree, base)
         verdict.reasons += status_reasons(worktree)
+        verdict.reasons += ignored_reasons(worktree)
+        verdict.reasons += hidden_entry_reasons(worktree)
+        verdict.reasons += process_reasons(worktree)
         verdict.reasons += activity_reasons(worktree, min_idle_hours, time.time())
     except GitError as error:
         verdict.reasons.append(str(error))
