@@ -49,6 +49,7 @@ COMMENT_LINE = re.compile(r"(?m)^[ \t]*#.*$")
 LINE_BREAKS = frozenset("\n;&|()")
 HOME_PREFIXES = ("$HOME", "${HOME}")
 REMOTE_HOME = "/remote-home"
+SAFE_TMP_NAME = re.compile(r"/tmp/(?:[\w.-]|\$\$|\$USER)+")
 
 
 @dataclass(frozen=True)
@@ -535,7 +536,7 @@ def read_script(path: str, direct: bool) -> str | None:
 
 
 def checkable_rm_target(word: str, here: str | None) -> bool:
-    if word.startswith("/tmp/") and "$" in word and ".." not in word:
+    if "$" in word and ".." not in word and SAFE_TMP_NAME.fullmatch(word):
         return False
     if word == "$XARGS" or word.startswith(("-", "/", "~", *HOME_PREFIXES)):
         return True
