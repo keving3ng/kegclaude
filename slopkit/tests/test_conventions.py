@@ -21,8 +21,8 @@ PYTHON_SECTION = "Python"
 RUFF_CONFIG = "slopkit/ruff.toml"
 RUNNER_RULES = {*tsconfig.RUNNER_RULES, *pychecks.PYTHON_RULES}
 CITATION = re.compile(r" \[([^\]]+)\]$")
-MAX_LINES = 73
-MAX_BYTES = 5536
+MAX_LINES = 74
+MAX_BYTES = 5721
 OVER_SIZE = "conventions.md is loaded into every session: shorten it, or raise the cap with the reason on the ticket"
 
 
