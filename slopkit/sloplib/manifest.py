@@ -20,7 +20,7 @@ class Manifest(TypedDict):
 
 
 def sha256_of(path: Path) -> str:
-    if not path.is_file():
+    if path.is_symlink() or not path.is_file():
         return "not a regular file"
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -45,19 +45,24 @@ def _tracked_files(directory: Path) -> frozenset[str]:
     return frozenset(tracked_paths(resolved))
 
 
-def _walked_files(directory: Path) -> set[str]:
-    relatives = (path.relative_to(directory) for path in directory.rglob("*") if path.is_file())
-    return {relative.as_posix() for relative in relatives if not _is_ignored(relative)}
+def _is_listed_on_disk(path: Path, relative: Path) -> bool:
+    return path.is_symlink() or (path.is_file() and not _is_ignored(relative))
 
 
-def _committed_ignored_entries(directory: Path) -> set[str]:
-    tracked = _tracked_files(directory)
-    return {name for name in tracked if _is_ignored(Path(name)) and os.path.lexists(directory / name)}
+def _walked_entries(directory: Path) -> set[str]:
+    pairs = ((path, path.relative_to(directory)) for path in directory.rglob("*"))
+    return {relative.as_posix() for path, relative in pairs if _is_listed_on_disk(path, relative)}
+
+
+def _committed_entries(directory: Path) -> set[str]:
+    return {name for name in _tracked_files(directory) if os.path.lexists(directory / name)}
 
 
 def list_files(directory: Path) -> list[str]:
-    found = _walked_files(directory) | _committed_ignored_entries(directory)
-    return sorted(found - {MANIFEST_NAME})
+    found = _walked_entries(directory) | _committed_entries(directory)
+    if not (directory / MANIFEST_NAME).is_symlink():
+        found.discard(MANIFEST_NAME)
+    return sorted(found)
 
 
 def hash_files(directory: Path, relative_paths: list[str]) -> dict[str, str]:

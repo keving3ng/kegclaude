@@ -82,6 +82,15 @@ class SyncTest(SyncedRepoCase):
         checked = self.commit_plant(planted)
         self.assertIn("unexpected: templates_link/node_modules", checked.stdout)
 
+    def test_a_directory_symlink_in_the_kit_fails_self_check_and_drift(self) -> None:
+        planted = self.vendored / "linked"
+        planted.symlink_to(self.repo)
+        checked = self.commit_plant(planted)
+        self.assertIn("unexpected: linked", checked.stdout)
+        drifted = run(SYNC, "drift", str(self.repo))
+        self.assertNotEqual(drifted.returncode, 0, drifted.stdout)
+        self.assertIn("unexpected: linked", drifted.stdout)
+
     def test_sync_seeds_repo_owned_files_and_never_overwrites_them(self) -> None:
         config = self.repo / "slop.config.json"
         self.assertTrue((self.repo / "eslint.config.js").is_file())
