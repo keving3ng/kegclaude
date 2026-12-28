@@ -11,10 +11,10 @@ DOCKER_DIRECTIVE = re.compile(r"^#\s*(?:syntax|escape|check)\s*=")
 HEREDOC = re.compile(r"<<(?!<)-?\s*\\?(['\"]?)([A-Za-z_][\w.-]*)\1")
 BLOCK_SCALAR = re.compile(r"^(\s*(?:-\s+)?)([\w.-]+):\s+[|>][0-9+-]*\s*(?:#.*)?$")
 SHELL_KEYS = ("run", "script", "before_script", "after_script", "command", "entrypoint")
-CLOSERS = {"'": "'", '"': '"', "$'": "'", "((": "))", "$(": ")", "(": ")"}
+CLOSERS = {"'": "'", '"': '"', "$'": "'", "((": "))", "$(": ")", "${": "}", "(": ")"}
 LITERAL = ("'", "$'")
 CODE = ("", "(", "$(")
-SHELL_OPENERS = (("$((", "(("), ("((", "(("), ("$(", "$("), ("$'", "$'"), ("(", "("), ("'", "'"), ('"', '"'))
+SHELL_OPENERS = (("$((", "(("), ("((", "(("), ("$(", "$("), ("${", "${"), ("$'", "$'"), ("(", "("), ("'", "'"), ('"', '"'))
 QUOTED_OPENERS = (("$((", "(("), ("$(", "$("))
 SHELL_COMMENT_AFTER = " \t;&"
 YAML_QUOTE_AFTER = " \t:[{,-"

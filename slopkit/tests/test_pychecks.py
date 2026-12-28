@@ -146,6 +146,7 @@ class CheckSourceTest(unittest.TestCase):
             ("a.sh", "[[ $l =~ ^(#|$) ]]\n", []),
             ("a.sh", 'x="$(grep -c "a # b" f)"\n# why\n', [2]),
             ("a.sh", "cat <<'END-DOC'\n# t\nEND-DOC\n# why\n", [4]),
+            ("a.sh", "key=${line%% #*}\n# why\n", [2]),
             ("a.sh", "echo $((1 << n))\n# why\n", [2]),
             ("a.sh", "y=$'it\\'s'\n# why\n", [2]),
             ("ci.yml", "run: |\n  cat <<EOF\n  # Title\n  EOF\n  # why\nbody: |\n  # Title\n# why\n", [5, 8]),
