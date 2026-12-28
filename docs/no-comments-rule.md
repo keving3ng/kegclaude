@@ -70,7 +70,7 @@ Left for a run that may change code or instruction files:
 
 ## Open questions
 
-- `slopkit/tests/test_conventions.py` caps `conventions.md` at 66 lines and 3,889 bytes. The file was already over both before this change (67 lines, 4,499 bytes); this change adds bytes. The cap, or the file, needs a decision.
+- Settled 28 Dec 2026 (AGENTCONFIG-67): the cap was raised to the file's size, 69 lines and 5,536 bytes, and the test now says to shorten the file or raise the cap with the reason on the ticket.
 - Whether a license header some repo may need counts as an exemption. None was found in this repo.
 - Whether test inputs count as an exemption. The audit below found two cases that must keep comment text: fixture files under `slopkit/tests/fixtures/` that test a comment rule, and strings in tests such as `"# TODO: handle UTF-8\n"`. Strings are not comments, so a parser-based rule skips them. The fixture files are real comments. They need either a row in the exemptions table or an ignore path in the rule's config. Until Kevin decides, the table above stays the full list.
 

@@ -38,6 +38,6 @@ Paths are relative to the repo root. Each item follows the "Change the kit" list
 
 ## Open questions
 
-1. **`conventions.md` is already over its size test.** `test_conventions.py` caps the file at 66 lines and 3889 bytes (`MAX_LINES`, `MAX_BYTES`). On 2026-12-18 it is 67 lines and 4825 bytes, after doc-only tickets added lines. Two more bullets make it longer. Kevin decides: raise the cap, or trim other lines first.
+1. **Size of `conventions.md`.** Settled 28 Dec 2026 (AGENTCONFIG-67): the cap was raised to the file's size, 69 lines and 5,536 bytes, and the test now says to shorten the file or raise the cap with the reason on the ticket. Adding two bullets raises it again.
 2. **`default` in a switch.** Should a `default:` branch count as handling the rest of a union? Counting it lets a new union member slip through silently, which is what the rule is for. The proposed DO INSTEAD line assumes it does not count; the option that controls this must be confirmed against 8.75.0.
 3. **Assertions that have no clean replacement**, such as narrowing in test code or DOM lookups. There are no inline suppressions in slopkit, so any exception would have to be a config block (for example for test files). None is proposed; decide after the first baseline counts are in.

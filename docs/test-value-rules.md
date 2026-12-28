@@ -60,7 +60,7 @@ A repo may set a temporary ceiling on its suite, such as a test count or a suite
 - It never blocks a test that catches a distinct failure (rule 1) and never justifies cutting unique contract, security or regression coverage (rule 4). A new test that would break the ceiling ships, and the overage goes on the trim ticket.
 - When the exit condition is met, the ceiling and its check are removed in the same change, and the ticket says so. A ceiling with no exit is removed.
 
-One ceiling exists in kegclaude today and does not follow this rule: `slopkit/tests/test_conventions.py` caps `conventions.md` at 66 lines and 3,889 bytes, the file has been over it since before 2026-12-18, and the cap names no exit. Kevin's decision on that cap is already an open question in [no-comments-rule.md](no-comments-rule.md#open-questions) and [no-as-casts-exhaustive-switch.md](no-as-casts-exhaustive-switch.md). This doc adds a few more bytes to that file.
+`slopkit/tests/test_conventions.py` caps the size of `conventions.md`. Settled 28 Dec 2026 (AGENTCONFIG-67): the cap was raised to the file's size, 69 lines and 5,536 bytes, and the test now says to shorten the file or raise the cap with the reason on the ticket.
 
 ## When the rules apply
 

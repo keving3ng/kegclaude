@@ -250,6 +250,26 @@
     },
     {
       "section": "Judgment",
+      "line": "Delete before adding",
+      "judgment": "judgment (prose)"
+    },
+    {
+      "section": "Judgment",
+      "line": "Test the premise",
+      "judgment": "judgment (prose)"
+    },
+    {
+      "section": "Judgment",
+      "line": "Review findings carry a command that reproduces them",
+      "judgment": "judgment (prose)"
+    },
+    {
+      "section": "Judgment",
+      "line": "A rule that can be a lint becomes a lint",
+      "judgment": "judgment (prose)"
+    },
+    {
+      "section": "Judgment",
       "line": "Tests",
       "judgment": "judgment (prose)"
     },
