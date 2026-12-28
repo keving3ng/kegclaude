@@ -23,7 +23,7 @@ from sloplib.config import CONFIG_NAME, mark_baseline_retired
 from sloplib.findings import Counts, Finding, count_findings, total, totals_by_rule
 from sloplib.guidance import guidance_for
 from sloplib.manifest import verify_vendored
-from sloplib.runner import Context, autofix, collect_findings, enabled_rules
+from sloplib.runner import Context, autofix, collect_findings, enabled_rules, unparsed_paths
 
 EXIT_OK = 0
 EXIT_PROBLEMS = 1
@@ -134,7 +134,12 @@ def run_baseline_tighten(context: Context) -> int:
     if baseline is None:
         print(f"no {BASELINE_NAME}: nothing to tighten")
         return EXIT_OK
-    counts = tightened_counts(baseline.counts, count_findings(collect_findings(context)))
+    findings = collect_findings(context)
+    current, unparsed = count_findings(findings), unparsed_paths(findings)
+    for path in sorted(unparsed & baseline.counts.keys()):
+        if baseline.counts[path] != current.get(path):
+            print(f"{path} does not parse: kept its baseline entries. Fix the parse error, then tighten again.")
+    counts = tightened_counts(baseline.counts, current, unparsed)
     before, after = total(baseline.counts), total(counts)
     if not counts:
         delete_baseline(context.root)

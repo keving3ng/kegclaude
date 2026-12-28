@@ -47,6 +47,11 @@ def collect_findings(context: Context) -> list[Finding]:
     return sorted(finding for finding in findings if not is_vendored_kit(finding))
 
 
+def unparsed_paths(findings: list[Finding]) -> set[str]:
+    parse_rules = (eslint_tool.PARSE_ERROR_RULE, ruff_tool.SYNTAX_ERROR_RULE)
+    return {finding.path for finding in findings if finding.rule in parse_rules}
+
+
 def enabled_rules(context: Context) -> set[str]:
     config = context.config
     enabled: set[str] = set()

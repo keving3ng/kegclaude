@@ -52,6 +52,10 @@ PYPROJECT_RUFF_NOTE = (
     "pyproject.toml has [tool.ruff] settings that ruff no longer reads, because ruff.toml comes first. "
     "Move the ones the repo still needs into ruff.toml below the extend line, then delete that section."
 )
+MISSING_SECTION_NOTE = (
+    'slop.config.json has no "{language}" section, so slop check does not lint that language. '
+    'It was left as it is. Add "{language}": {example} with the repo\'s own paths, then run slop.py check.'
+)
 EXIT_OK = 0
 EXIT_PROBLEMS = 1
 
@@ -94,6 +98,21 @@ def seed_config(repo: Path, want_ts: bool, want_py: bool) -> str | None:
         config.pop("py", None)
     target.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
     return CONFIG_NAME
+
+
+def missing_language_notes(repo: Path, want_ts: bool, want_py: bool) -> list[str]:
+    target = repo / CONFIG_NAME
+    try:
+        config = json.loads(target.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise SyncError(f"{target} is not valid JSON: {error}") from error
+    template = json.loads((TEMPLATES_DIR / CONFIG_NAME).read_text(encoding="utf-8"))
+    wanted = [language for language, want in (("ts", want_ts), ("py", want_py)) if want]
+    return [
+        MISSING_SECTION_NOTE.format(language=language, example=json.dumps(template[language]))
+        for language in wanted
+        if language not in config
+    ]
 
 
 def seed_template(repo: Path, template_name: str, name: str) -> str | None:
@@ -148,6 +167,7 @@ def seed_repo_files(repo: Path, want_ts: bool, want_py: bool) -> tuple[list[str]
         seeded.append(seed_ruff_config(repo))
     created = [name for name, _ in seeded if name is not None]
     notes = [note for _, note in seeded if note is not None]
+    notes.extend(missing_language_notes(repo, want_ts, want_py))
     return created, notes
 
 

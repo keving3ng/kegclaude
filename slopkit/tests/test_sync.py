@@ -111,6 +111,17 @@ class ExistingLintConfigTest(unittest.TestCase):
         self.assertNotIn("pyproject.toml", printed)
 
 
+class AddedLanguageTest(unittest.TestCase):
+    def test_adding_python_to_an_adopted_repo_configures_it_or_says_what_is_missing(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        repo = Path(temporary.name)
+        self.assertEqual(run(SYNC, "sync", str(repo), "--ts").returncode, 0)
+        added = run(SYNC, "sync", str(repo), "--py")
+        config = json.loads((repo / "slop.config.json").read_text(encoding="utf-8"))
+        self.assertTrue("py" in config or "slop.config.json" in added.stdout, added.stdout)
+
+
 class TamperTest(SyncedRepoCase):
     def test_self_check_names_each_kind_of_tampering(self) -> None:
         cases = {

@@ -42,7 +42,9 @@ class VerifySessionLoadTest(unittest.TestCase):
         self.call_log = self.dir / "calls.log"
 
     def run_script(self, answer: str) -> subprocess.CompletedProcess[str]:
-        binary = fake_claude(self.dir, answer, self.call_log)
+        return self.run_binary(fake_claude(self.dir, answer, self.call_log))
+
+    def run_binary(self, binary: Path) -> subprocess.CompletedProcess[str]:
         env = {**os.environ, "CLAUDE_BIN": str(binary), "PROOF_DIR": str(self.dir / "proofs"), "CODE_DIR": str(self.dir)}
         return subprocess.run([str(SCRIPT)], capture_output=True, text=True, check=False, env=env)
 
@@ -72,6 +74,22 @@ class VerifySessionLoadTest(unittest.TestCase):
         listed = [line.replace("workspace-router.md|", "CLAUDE.md|") for line in expected_lines()]
         result = self.run_script("\n".join(listed))
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_failed_model_call_is_not_reported_as_missing_headings(self) -> None:
+        cases = {
+            "no output": "exit 1",
+            "error envelope": """echo '{"is_error": true, "result": "Not logged in"}'; exit 1""",
+            "error envelope with exit 0": """echo '{"is_error": true, "result": "Usage limit reached"}'""",
+            "no output with exit 0": "exit 0",
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                binary = self.dir / "claude"
+                binary.write_text(f"#!/usr/bin/env bash\n{body}\n", encoding="utf-8")
+                binary.chmod(binary.stat().st_mode | stat.S_IXUSR)
+                result = self.run_binary(binary)
+                self.assertNotIn("MISSING in", result.stderr)
+                self.assertEqual(result.returncode, 2, result.stderr)
 
     def test_from_file_mode_makes_no_model_call(self) -> None:
         answer = self.dir / "answer.txt"

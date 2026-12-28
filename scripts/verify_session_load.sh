@@ -26,8 +26,12 @@ answer_from_model() {
   local stamp raw_file
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   raw_file="$PROOF_DIR/session-load-$stamp.json"
-  (cd "$CODE_DIR" && "$CLAUDE_BIN" -p "$PROMPT" --model "$MODEL" --output-format json \
-    --max-turns 1 --tools "" --no-session-persistence) >"$raw_file"
+  if ! (cd "$CODE_DIR" && "$CLAUDE_BIN" -p "$PROMPT" --model "$MODEL" --output-format json \
+    --max-turns 1 --tools "" --no-session-persistence) >"$raw_file" ||
+    ! jq -es '.[0] | .is_error != true and (.result | type == "string")' "$raw_file" >/dev/null; then
+    echo "FAIL: the model call failed, so no heading was checked. See $raw_file" >&2
+    return 2
+  fi
   local answer_file="$PROOF_DIR/session-load-$stamp.answer.txt"
   jq -r '.result' "$raw_file" >"$answer_file"
   local tokens

@@ -143,6 +143,17 @@ class BaselineLifecycleTest(FixtureRepoCase):
         self.assertEqual(self.baseline()["counts"]["src/a.ts"], {"fake/any": 1})
 
 
+class UnparsedFileTest(FixtureRepoCase):
+    def test_tighten_keeps_the_entries_of_a_file_that_does_not_parse(self) -> None:
+        sleeps = "import time\n\ntime.sleep(1)\ntime.sleep(2)\n"
+        self.write("py/slow.py", sleeps)
+        self.init_baseline_on_main()
+        self.assertEqual(self.baseline()["counts"]["py/slow.py"], {"SLOP003": 2})
+        self.write("py/slow.py", sleeps + "def broken(:  # VIOLATION invalid-syntax\n")
+        tightened = self.slop("baseline", "--tighten")
+        self.assertEqual(self.baseline()["counts"].get("py/slow.py"), {"SLOP003": 2}, tightened.stdout)
+
+
 class LateBaselineTest(FixtureRepoCase):
     def test_a_baseline_added_after_the_kit_was_adopted_fails_against_the_base(self) -> None:
         self.git("checkout", "-q", "-b", "work")
