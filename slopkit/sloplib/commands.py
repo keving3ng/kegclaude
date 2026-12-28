@@ -1,5 +1,3 @@
-"""The check, baseline, report and fix commands. Each returns a process exit code."""
-
 from __future__ import annotations
 
 import json

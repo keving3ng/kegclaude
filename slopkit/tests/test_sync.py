@@ -1,5 +1,3 @@
-"""sync.py and `slop.py self-check`, driven through their command lines."""
-
 from __future__ import annotations
 
 import json
@@ -62,7 +60,6 @@ class SyncTest(SyncedRepoCase):
 
 
 class ExistingLintConfigTest(unittest.TestCase):
-    """A repo that already has lint config: sync must not add a second file that silently takes over."""
 
     def synced(self, files: dict[str, str]) -> tuple[Path, str]:
         temporary = tempfile.TemporaryDirectory()

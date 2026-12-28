@@ -1,5 +1,3 @@
-"""ESLint adapter: findings, the list of enabled rules, and autofix."""
-
 from __future__ import annotations
 
 import re
@@ -16,11 +14,8 @@ IGNORED_INLINE_CONFIG_RULE = "eslint/ignored-inline-config"
 RUNNER_RULES = (PARSE_ERROR_RULE, IGNORED_INLINE_CONFIG_RULE)
 PROBE_FILE_NAME = "__slop_probe__.ts"
 SEVERITY_OFF = (0, "off")
-# eslint-disable comments must not hide a finding from the ratchet: legacy findings live in the baseline instead.
 LINT_FLAGS = ("--format", "json", "--no-inline-config")
-# Everything after this is a path, even if a path in slop.config.json were to look like an option.
 END_OF_OPTIONS = "--"
-# Node's message when eslint.config.js imports a package that node_modules does not have.
 MISSING_PACKAGE = re.compile(r"Cannot find (?:package|module) '([^']+)'")
 
 
@@ -37,7 +32,6 @@ def binary(root: Path, versions: dict[str, Any]) -> str:
 
 
 def _run_for_json(arguments: list[str], root: Path, versions: dict[str, Any]) -> object:
-    """Run eslint. A config that cannot import one of the kit's packages becomes the command that installs them."""
     try:
         return run_for_json([binary(root, versions), *arguments], root, NAME)
     except ToolError as error:
@@ -74,7 +68,6 @@ def _is_enabled(setting: object) -> bool:
 
 
 def enabled_rules(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) -> set[str]:
-    """Rules switched on for a .ts file directly under each configured path, plus the runner's own ids."""
     enabled = set(RUNNER_RULES)
     for path in paths:
         probe = str(Path(path) / PROBE_FILE_NAME)

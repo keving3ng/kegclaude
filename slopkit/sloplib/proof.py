@@ -1,5 +1,3 @@
-"""`slop.py proof`: run the check and the repo's test commands, save their output, print the Proof block."""
-
 from __future__ import annotations
 
 import shlex

@@ -9,14 +9,12 @@ const invalid = (code, ...names) => ({ code, options: NAMES, filename: FILE, err
 
 ruleTester.run("keg/no-vague-name", noVagueName, {
   valid: [
-    // A property name is set by the shape it belongs to, often someone else's API.
     valid("interface InsightsBody { data?: string[] } export type { InsightsBody };"),
     valid("export const button = { label: 'Approve', data: 'approve:3' };"),
     valid("export function body(value: string): string { return JSON.stringify({ data: { value } }); }"),
     valid("export function size(reply: { data: string[] }): number { return reply.data.length; }"),
     valid("declare function useApi(): { data: string[] }; const { data: posts } = useApi(); export { posts };"),
     valid("class Reply { data = 1; check(): number { return this.data; } } export { Reply };"),
-    // Reading a global or an import is not naming anything.
     valid("export const home = process.env.HOME;"),
     valid("import { data } from './fixtures'; export const rows = data;"),
     valid("export const invoices = [1]; export function loadInvoices(): number[] { return invoices; }"),

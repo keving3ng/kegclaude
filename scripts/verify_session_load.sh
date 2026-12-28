@@ -1,15 +1,4 @@
 #!/usr/bin/env bash
-# Prove which instruction sections a fresh ~/code Claude session actually receives.
-#
-# Runs ONE headless `claude -p` call in ~/code, asks the model to list the exact H2 headings of each
-# loaded instruction file, saves the raw answer as a dated proof file, and compares it with
-# scripts/expected_headings.txt. Exits 1 and names the file for every expected heading that is missing.
-#
-#   scripts/verify_session_load.sh                    one model call, then compare
-#   scripts/verify_session_load.sh --from-file FILE   compare a saved answer, no model call
-#
-# Environment: CLAUDE_BIN (default claude), MODEL (default haiku), CODE_DIR (default ~/code),
-# PROOF_DIR (default ${TMPDIR:-/tmp}/verify_session_load).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -41,8 +30,6 @@ answer_from_model() {
   echo "$answer_file"
 }
 
-# ~/code/CLAUDE.md and ~/code/AGENTS.md are symlinks to ~/code/wiki/workspace-router.md, and a session names the
-# file it loaded by the link. Accept either name for the router's headings.
 heading_is_listed() {
   local answer_file="$1" file="$2" heading="$3"
   if [ "$file" = "workspace-router.md" ]; then

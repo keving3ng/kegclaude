@@ -41,6 +41,10 @@ Ids in brackets are checks run by `tools/slopkit/slop.py check`; its output says
 - No floating promises, no empty or swallowed catch [@typescript-eslint/no-floating-promises, @typescript-eslint/no-misused-promises, no-empty, keg/no-swallowed-catch]
 - Throw `Error` objects and keep the cause [@typescript-eslint/only-throw-error, preserve-caught-error]
 
+## Comments
+
+- No comments or docstrings in code, tests, shell, YAML or Dockerfiles. A reason or shortcut goes on the ticket; before deleting a comment that justifies a choice, check the code and fix it if wrong. Exempt: shebang lines, generated or vendored files, Markdown (`docs/no-comments-rule.md` in kegclaude) [keg/no-comment, SLOP006]
+
 ## Python
 
 The same conventions, set in `slopkit/ruff.toml` (vendored to `tools/slopkit/ruff.toml`):
@@ -58,7 +62,7 @@ The same conventions, set in `slopkit/ruff.toml` (vendored to `tools/slopkit/ruf
 - **Unknown is not empty** — a failed, partial or unreadable result shows as failed or incomplete, never as zero, none, healthy or saved; mark something sent or done only after it happened
 - **Every path of a change** — for a new or changed status, write or message, handle failure, retry and restart, and every other code path that does the same job; a bug fix checks those paths too
 - **Explicit state** — mutations and side effects are obvious from the call site
-- **No clever tricks, no comments** — code, tests, shell, YAML and Dockerfiles carry no comments or docstrings: rewrite until it needs none, and a reason or shortcut goes on the ticket. Before deleting a comment that justifies a choice, check the code and fix it if wrong. Exempt: shebang lines, generated or vendored files (fix at the source), Markdown (`docs/no-comments-rule.md` in kegclaude)
+- **No clever tricks** — rewrite until the code needs no explanation
 - **One concept per file** — split unrelated exports
 - **Consistent patterns** — do X the way the codebase does; no new pattern without a strong reason
 - **Delete before adding** — collapse one-caller wrappers

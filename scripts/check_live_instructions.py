@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""Report what a Mac Claude session actually loads, and fail when that is broken.
-
-Starts from ~/.claude/CLAUDE.md and ~/code/CLAUDE.md / AGENTS.md, follows every
-@import and symlink, then checks:
-
-1. every import and symlink resolves, inside kegclaude or ~/.claude, or to
-   ~/code/wiki/workspace-router.md;
-2. which origin/main commits touching a loaded file the checkout has not pulled
-   (reported only; this script never pulls, merges or checks out anything);
-3. the total size loaded, against a byte budget.
-
-Standard library only. Exit 0 when clean, 1 when a check fails, 2 on bad usage.
-"""
 
 from __future__ import annotations
 
@@ -23,13 +10,11 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# Rough estimate used across the Claude tooling: one token is about four bytes.
+DESCRIPTION = "Report what a Mac Claude session actually loads, and fail when that is broken."
 BYTES_PER_TOKEN = 4
 
-# Size of everything loaded on 2026-12-10 (13,136 bytes) plus 10%.
 BUDGET_BYTES = 14_450
 
-# Unreviewed origin commits that are blocked on Kevin's review, by commit.
 BLOCKING_TICKETS_BY_COMMIT = {
     "547826f": "AGENTCONFIG-3",
     "d3ff2f6": "AGENTCONFIG-4",
@@ -43,7 +28,6 @@ GIT_TIMEOUT_SECONDS = 60
 
 @dataclass
 class Layout:
-    """Where the instruction files live. Tests point these at a temp HOME."""
 
     home: Path
     code_dir: Path
@@ -103,7 +87,6 @@ def read_imports(text: str) -> list[str]:
 
 
 def check_file(path: Path, layout: Layout, report: Report) -> Path | None:
-    """Resolve one file. Records a failure and returns None when it is unusable."""
     if path.is_symlink() and not path.exists():
         target = os.readlink(path)
         report.failures.append(
@@ -267,7 +250,7 @@ def print_report(report: Report, commits: list[OriginCommit], layout: Layout, bu
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("--home", type=Path, default=Path.home())
     parser.add_argument("--code-dir", type=Path, default=None, help="default: <home>/code")
     parser.add_argument("--kegclaude", type=Path, default=None, help="default: <code-dir>/kegclaude")

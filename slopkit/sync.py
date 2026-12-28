@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Copy the kit into a repo at tools/slopkit, and report repos whose copy has drifted.
-
-Usage:
-  python3 slopkit/sync.py sync <repo> [--ts] [--py]
-  python3 slopkit/sync.py drift <repo>... | --all [--repos-file FILE]
-"""
 
 from __future__ import annotations
 
@@ -17,6 +11,12 @@ from pathlib import Path
 
 from sloplib import manifest
 
+DESCRIPTION = """Copy the kit into a repo at tools/slopkit, and report repos whose copy has drifted.
+
+Usage:
+  python3 slopkit/sync.py sync <repo> [--ts] [--py]
+  python3 slopkit/sync.py drift <repo>... | --all [--repos-file FILE]
+"""
 KIT_DIR = Path(__file__).resolve().parent
 VENDORED_PATHS = ("slop.py", "sloplib", "versions.json", "guidance.json", "eslint", "ruff.toml")
 VENDORED_DESTINATION = Path("tools") / "slopkit"
@@ -61,11 +61,10 @@ EXIT_PROBLEMS = 1
 
 
 class SyncError(Exception):
-    """A problem the person running sync.py can act on."""
+    pass
 
 
 def kit_source_files() -> list[str]:
-    """Relative paths of every file that gets vendored."""
     files: list[str] = []
     for entry in VENDORED_PATHS:
         source = KIT_DIR / entry
@@ -124,18 +123,15 @@ def seed_template(repo: Path, template_name: str, name: str) -> str | None:
 
 
 def uses_kit(config: Path, marker: str) -> bool:
-    """Whether a repo-owned lint config points at the vendored kit."""
     return marker in config.read_text(encoding="utf-8")
 
 
 def other_eslint_config(repo: Path) -> str | None:
-    """The repo's own ESLint config under another name, if it has one. ESLint reads a single config file."""
     names = sorted(entry.name for entry in repo.iterdir() if OTHER_ESLINT_CONFIG.fullmatch(entry.name))
     return names[0] if names else None
 
 
 def seed_eslint_config(repo: Path) -> tuple[str | None, str | None]:
-    """(file created, note for the person). An existing config under another name is never shadowed."""
     other = other_eslint_config(repo)
     if other is not None:
         return None, KEPT_ESLINT_NOTE.format(name=other)
@@ -149,7 +145,6 @@ def has_pyproject_ruff_settings(repo: Path) -> bool:
 
 
 def seed_ruff_config(repo: Path) -> tuple[str | None, str | None]:
-    """(file created, note for the person). Ruff reads .ruff.toml, then ruff.toml, then pyproject.toml: one only."""
     if (repo / DOT_RUFF_CONFIG_NAME).exists():
         return None, KEPT_RUFF_NOTE
     created = seed_template(repo, RUFF_TEMPLATE_NAME, RUFF_CONFIG_NAME)
@@ -159,7 +154,6 @@ def seed_ruff_config(repo: Path) -> tuple[str | None, str | None]:
 
 
 def seed_repo_files(repo: Path, want_ts: bool, want_py: bool) -> tuple[list[str], list[str]]:
-    """Create repo-owned files that do not exist yet; never overwrite one. Returns (created files, notes)."""
     seeded = [(seed_config(repo, want_ts, want_py), None)]
     if want_ts:
         seeded.append(seed_eslint_config(repo))
@@ -184,7 +178,6 @@ def sync_repo(repo: Path, want_ts: bool, want_py: bool) -> list[str]:
 
 
 def drift_status(repo: Path) -> str | None:
-    """None when the repo's copy matches this kit, otherwise one line saying what differs."""
     vendored = repo / VENDORED_DESTINATION
     try:
         recorded = manifest.read_manifest(vendored)
@@ -233,7 +226,7 @@ def run_drift(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     sync = commands.add_parser("sync", help="copy the kit into <repo>/tools/slopkit and write MANIFEST.json")
     sync.add_argument("repo")

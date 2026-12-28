@@ -18,7 +18,11 @@
     "no-restricted-syntax"
   ],
   "src/violations/comment-without-ticket.ts": [
-    "keg/comment-ticket"
+    "keg/comment-ticket",
+    "keg/no-comment"
+  ],
+  "src/violations/comment.ts": [
+    "keg/no-comment"
   ],
   "src/violations/complexity.ts": [
     "complexity"
@@ -47,6 +51,7 @@
   ],
   "src/violations/inline-suppression.ts": [
     "eslint/ignored-inline-config",
+    "keg/no-comment",
     "keg/no-inline-suppression"
   ],
   "src/violations/lonely-if.ts": [
@@ -110,7 +115,8 @@
     "@typescript-eslint/only-throw-error"
   ],
   "src/violations/ts-expect-error.ts": [
-    "@typescript-eslint/ban-ts-comment"
+    "@typescript-eslint/ban-ts-comment",
+    "keg/no-comment"
   ],
   "src/violations/type-alias-for-shape.ts": [
     "@typescript-eslint/consistent-type-definitions"

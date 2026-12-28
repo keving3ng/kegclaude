@@ -1,5 +1,3 @@
-"""The kit's own Python checkers (SLOP001 to SLOP005) and the semantics they share with the ESLint rules."""
-
 from __future__ import annotations
 
 import ast
@@ -13,7 +11,7 @@ from fixture_repo import KIT_DIR, FixtureRepoCase
 
 sys.path.insert(0, str(KIT_DIR))
 
-from sloplib import boundaries, linecheck, pychecks
+from sloplib import boundaries, linecheck, linecomments, pychecks
 from sloplib.globmatch import matches_any_glob
 from sloplib.markers import find_marker
 from sloplib.pymodules import ModuleResolver
@@ -50,7 +48,6 @@ def fixture(name: str) -> dict:
 
 
 class SharedFixtureTest(unittest.TestCase):
-    """The Python side must give the verdicts the ESLint rules give, from the same files."""
 
     def test_globs(self) -> None:
         for case in fixture("glob-cases.json")["cases"]:
@@ -99,7 +96,7 @@ class CheckSourceTest(unittest.TestCase):
 
     def found(self, source: str, path: str = WEB_FILE, settings: RuleSettings = SETTINGS) -> list[tuple[int, str]]:
         findings = pychecks.check_source(path, source, settings, self.resolver)
-        return sorted((finding.line, finding.rule) for finding in findings)
+        return sorted((finding.line, finding.rule) for finding in findings if finding.rule != pychecks.NO_COMMENT)
 
     def assert_cases(self, cases: dict[str, list[tuple[int, str]]], path: str = WEB_FILE) -> None:
         for source, expected in cases.items():
@@ -121,6 +118,36 @@ class CheckSourceTest(unittest.TestCase):
             'class Job:\n    """Stopgap job, see OTHER-5."""\n': [(2, "SLOP001")],
             "def broken(:\n    pass  # FIXME\n": [(2, "SLOP001")],
         })
+
+    def test_slop006_every_comment_and_docstring_except_the_shebang(self) -> None:
+        cases = {
+            "#!/usr/bin/env python3\nvalue = 1\n": [],
+            'text = "# data, not a comment"\n': [],
+            "# Parses the header.\nvalue = 1\n": [1],
+            "value = 1  # why\n": [1],
+            '"""Module."""\n': [1],
+            'def run() -> None:\n    """Run."""\n': [2],
+        }
+        for source, lines in cases.items():
+            with self.subTest(source):
+                findings = pychecks.check_source(WEB_FILE, source, SETTINGS, self.resolver)
+                banned = [finding.line for finding in findings if finding.rule == pychecks.NO_COMMENT]
+                self.assertEqual(banned, lines)
+
+    def test_slop006_reads_comments_in_shell_yaml_and_dockerfiles_but_not_strings(self) -> None:
+        cases = (
+            ("a.sh", "#!/bin/sh\necho '# no' \"# no\" $# ${#list} a#b\n", []),
+            ("a.sh", "true # why\n# why\n", [1, 2]),
+            ("a.sh", "echo \"two\n# still a string\n\"\n# why\n", [4]),
+            ("a.sh", "cat <<'END'\n# data\nEND\n# why\n", [4]),
+            ("a.sh", "echo \\\"  # why\n", [1]),
+            ("ci.yml", "name: Kevin's build # why\nrun: echo '# no'\n", [1]),
+            ("ci.yml", "run: |\n  # why\n", [2]),
+            ("Dockerfile", "# syntax=docker/dockerfile:1\n# why\nFROM x\n", [2]),
+        )
+        for path, text, lines in cases:
+            with self.subTest(text):
+                self.assertEqual([line for line, _ in linecomments.comments(path, text)], lines)
 
     def test_slop002_every_suppression_comment_fails_even_with_reason_and_ticket(self) -> None:
         self.assert_cases({
@@ -268,7 +295,7 @@ class RunnerTest(FixtureRepoCase):
         self.assertTrue((self.repo / "tools/slopkit/ruff.toml").is_file())
         (self.repo / "tools/slopkit/extra.sh").unlink()
         self.assertEqual(self.slop("baseline", "--init").returncode, 0)
-        self.assertLessEqual({"SLOP001", "SLOP002", "SLOP003", "SLOP004", "SLOP005"}, set(self.baseline()["rules"]))
+        self.assertLessEqual({"SLOP001", "SLOP002", "SLOP003", "SLOP004", "SLOP005", "SLOP006"}, set(self.baseline()["rules"]))
         self.assertEqual(self.slop("check").returncode, 0)
 
 

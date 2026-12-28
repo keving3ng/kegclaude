@@ -1,5 +1,3 @@
-"""render_env_reference.py against fixture settings: rendering, drift check, regenerate, secret safety."""
-
 from __future__ import annotations
 
 import io

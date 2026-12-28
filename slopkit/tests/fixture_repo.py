@@ -1,9 +1,3 @@
-"""A throwaway git repo with the kit vendored in and fake eslint and ruff, for runner tests.
-
-The fakes report one finding per `VIOLATION <rule>` marker in a comment, so tests
-state exactly which findings exist without installing the real tools.
-"""
-
 from __future__ import annotations
 
 import json
@@ -92,7 +86,6 @@ def write_executable(path: Path, text: str) -> None:
 
 
 class FixtureRepoCase(unittest.TestCase):
-    """setUp builds: src/a.ts with two findings, py/a.py with one, strict tsconfig, kit vendored, one commit."""
 
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
@@ -103,7 +96,7 @@ class FixtureRepoCase(unittest.TestCase):
         self.write("slop.config.json", json.dumps(DEFAULT_CONFIG))
         self.write("tsconfig.json", '{ "compilerOptions": { "strict": true } }')
         self.write("src/a.ts", "// VIOLATION fake/any\n// VIOLATION fake/any\nexport {};\n")
-        self.write("py/a.py", "# VIOLATION F401\n")
+        self.write("py/a.py", 'a = "VIOLATION F401 "\n')
         write_executable(self.repo / "node_modules/.bin/eslint", FAKE_ESLINT.format(python=sys.executable))
         write_executable(self.fake_bin / "ruff", FAKE_RUFF.format(python=sys.executable, version=PINNED_RUFF))
         self.env = {**os.environ, "PATH": f"{self.fake_bin}{os.pathsep}{os.environ['PATH']}"}
@@ -143,7 +136,6 @@ class FixtureRepoCase(unittest.TestCase):
         self.assertEqual(synced.returncode, 0, synced.stderr)
 
     def edit_vendored_json(self, name: str, change: Callable[[dict], None]) -> None:
-        """Change a vendored kit file and re-hash the manifest, as an agent hiding its tracks would."""
         path = self.repo / "tools/slopkit" / name
         document = json.loads(path.read_text(encoding="utf-8"))
         change(document)
@@ -151,7 +143,6 @@ class FixtureRepoCase(unittest.TestCase):
         manifest.write_manifest(self.repo / "tools/slopkit")
 
     def path_without(self, *tools: str) -> str:
-        """A PATH that has git but none of the named tools, to prove a missing tool is an error."""
         only_git = self.fake_bin.parent / "only-git"
         only_git.mkdir(exist_ok=True)
         git = shutil.which("git")

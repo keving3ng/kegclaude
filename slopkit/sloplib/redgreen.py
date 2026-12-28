@@ -1,5 +1,3 @@
-"""Red/green proof: the same command fails on the parent commit and passes on the current tree."""
-
 from __future__ import annotations
 
 import shutil
@@ -15,7 +13,7 @@ NOT_STARTED_EXITS = frozenset({NOT_EXECUTABLE_EXIT, NOT_FOUND_EXIT})
 
 
 class RedGreenError(Exception):
-    """The parent commit could not be checked out for the red run."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -48,7 +46,6 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def _carry_over(root: Path, worktree: Path, keep: list[str]) -> None:
-    """Copy the named files (the new test) into the parent checkout, and reuse installed node_modules."""
     for relative in keep:
         source = (root / relative).resolve()
         if root not in source.parents or not source.is_file():

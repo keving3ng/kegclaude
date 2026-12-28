@@ -1,5 +1,3 @@
-//! Behaviour tests mirroring hooks/tests/test_lint_on_write.py. Run the real binary.
-
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};

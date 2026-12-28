@@ -1,5 +1,3 @@
-"""lint_on_write.py: stdin JSON in, additionalContext out, for clean, bad, shebang-only and ignored files."""
-
 from __future__ import annotations
 
 import json

@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Render the standards/workflow markdown docs to a static HTML site.
-
-Markdown stays the source of truth (agents load it). HTML is a generated view.
-Stdlib only. Supports the markdown subset these docs use: headings, paragraphs,
-lists, fenced code, tables, blockquotes, hr, and inline code/bold/italic/links.
-
-Usage: python3 scripts/render_docs.py [output_dir]
-"""
 import html
 import re
 import sys
@@ -16,7 +8,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 HOME_CLAUDE = Path.home() / ".claude"
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "docs-site"
 
-# (source path, output name, section)
 SOURCES = [
     (HOME_CLAUDE / "tools.md", "tools", "Tooling standards"),
     (HOME_CLAUDE / "conventions.md", "conventions", "Standard of work"),
@@ -49,7 +40,6 @@ hr{border:0;border-top:1px solid var(--line)}
 
 
 def render_inline(text: str) -> str:
-    """Escape text, then apply inline markdown. Code spans are protected first."""
     code_spans: list[str] = []
 
     def stash_code(match: re.Match[str]) -> str:
@@ -85,7 +75,6 @@ def render_table(lines: list[str]) -> str:
 
 
 def render_list(lines: list[str]) -> str:
-    """Render a flat or two-level list. Indented items nest under the previous item."""
     ordered = bool(re.match(r"^\s*\d+\.\s", lines[0]))
     tag = "ol" if ordered else "ul"
     items: list[tuple[str, list[str]]] = []
@@ -114,7 +103,7 @@ def slugify(text: str) -> str:
 
 def render_markdown(source: str) -> str:
     lines = source.splitlines()
-    if lines and lines[0].strip() == "---":  # strip frontmatter
+    if lines and lines[0].strip() == "---":
         end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
         if end is not None:
             lines = lines[end + 1 :]
@@ -172,7 +161,7 @@ def render_markdown(source: str) -> str:
         while i < len(lines) and lines[i].strip() and not re.match(r"^(#{1,6}\s|```|\||>|\s*(?:[-*+]|\d+\.)\s)", lines[i]):
             paragraph.append(lines[i].strip())
             i += 1
-        if not paragraph:  # unmatched line shape; emit as-is to guarantee progress
+        if not paragraph:
             paragraph = [line.strip()]
             i += 1
         out.append(f"<p>{render_inline(' '.join(paragraph))}</p>")

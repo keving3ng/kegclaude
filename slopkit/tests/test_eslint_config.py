@@ -1,5 +1,3 @@
-"""kegConfig under the pinned eslint: fixture verdicts and one real run through slop.py."""
-
 from __future__ import annotations
 
 import json
@@ -76,7 +74,6 @@ class PinnedVersionsTest(unittest.TestCase):
 
 
 class RealEslintThroughRunnerTest(KitNodeCase):
-    """The vendored kit in a copy of the fixture repo, with the real eslint: sync, check, baseline."""
 
     def setUp(self) -> None:
         super().setUp()

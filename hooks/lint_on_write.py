@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-"""PostToolUse hook for Write|Edit: format JS/TS with biome, lint shell scripts with shellcheck.
-
-Reads the hook JSON on stdin. For a shell script (*.sh, *.bash, or a sh/bash shebang) it runs
-`shellcheck -f gcc` and, when there are findings, prints PostToolUse additionalContext telling the
-agent to fix them. For a JS/TS file it runs `biome format --write`, as the previous inline hook did,
-and ignores its errors. A clean file, a missing tool or an unreadable payload print nothing and exit 0.
-
-Install (Kevin's step, not done by this repo): in ~/.claude/settings.json set the PostToolUse
-Write|Edit command to `python3 /Users/kevingeng/code/kegclaude/hooks/lint_on_write.py`.
-Standard library only.
-"""
 
 from __future__ import annotations
 

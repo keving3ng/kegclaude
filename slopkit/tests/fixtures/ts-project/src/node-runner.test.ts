@@ -5,7 +5,6 @@ interface Store {
   load(id: string): Promise<string>;
 }
 
-// A test double implements an async interface without awaiting anything.
 const store: Store = {
   async load(id) {
     return `row ${id}`;

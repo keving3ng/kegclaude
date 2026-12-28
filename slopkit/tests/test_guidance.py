@@ -1,5 +1,3 @@
-"""guidance.json: a "do instead" entry for every rule the kit enables, and none that points at hiding a finding."""
-
 from __future__ import annotations
 
 import json

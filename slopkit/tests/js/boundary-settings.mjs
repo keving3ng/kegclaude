@@ -1,5 +1,3 @@
-// Settings for the boundary rules, taken from the shared fixture so the rules and the semantics tests agree.
-
 import { readFileSync } from "node:fs";
 
 import { KEG_SETTINGS } from "./rule-tester.mjs";

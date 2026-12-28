@@ -1,5 +1,3 @@
-"""Rule settings semantics that the Python side shares with the ESLint rules, through the same fixtures."""
-
 from __future__ import annotations
 
 import json

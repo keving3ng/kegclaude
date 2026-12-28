@@ -4,6 +4,7 @@ conventions.md|## TypeScript
 conventions.md|## Imports
 conventions.md|## Functions & Components
 conventions.md|## Error Handling
+conventions.md|## Comments
 conventions.md|## Python
 conventions.md|## Judgment
 tools.md|## Install

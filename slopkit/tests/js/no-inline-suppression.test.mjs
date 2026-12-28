@@ -1,9 +1,6 @@
 import { noInlineSuppression } from "../../eslint/rules/no-inline-suppression.js";
 import { ruleTester } from "./rule-tester.mjs";
 
-// A bare "eslint-disable" switches every rule off inside RuleTester, this one included. kegConfig sets
-// noInlineConfig so that cannot happen in a repo; tests/fixtures/ts-project/src/violations/inline-suppression.ts
-// covers the bare forms through the real config.
 
 const banned = (kind) => ({ messageId: "noSuppression", data: { kind } });
 

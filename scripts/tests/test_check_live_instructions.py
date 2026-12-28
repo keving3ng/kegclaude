@@ -1,5 +1,3 @@
-"""check_live_instructions.py against a temp HOME: clean, broken symlink, missing import, behind origin, over budget."""
-
 from __future__ import annotations
 
 import io
@@ -26,7 +24,6 @@ def git(repo: Path, *args: str) -> str:
 
 
 class FixtureHome:
-    """A temp HOME with ~/.claude, ~/code and a kegclaude checkout that has an origin."""
 
     def __init__(self, root: Path) -> None:
         self.home = root / "home"

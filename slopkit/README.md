@@ -1,6 +1,6 @@
 # slopkit
 
-One lint setup for every repo: Kevin's conventions as ESLint and ruff rules, a few checks of its own (SLOP001 to SLOP005, `keg/*`), and a ratchet that lets old findings stay but never grow. The source is this directory. Each repo carries a copy at `tools/slopkit/`, written by `sync.py` and never edited by hand.
+One lint setup for every repo: Kevin's conventions as ESLint and ruff rules, a few checks of its own (SLOP001 to SLOP006, `keg/*`), and a ratchet that lets old findings stay but never grow. The source is this directory. Each repo carries a copy at `tools/slopkit/`, written by `sync.py` and never edited by hand.
 
 ## Commands
 

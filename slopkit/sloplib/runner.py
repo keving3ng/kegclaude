@@ -1,5 +1,3 @@
-"""Gather findings and enabled rules from every tool the repo's config turns on."""
-
 from __future__ import annotations
 
 import json
@@ -36,7 +34,6 @@ def load_context(root: Path, kit_dir: Path) -> Context:
 
 
 def collect_findings(context: Context) -> list[Finding]:
-    """Every finding in the repo, sorted. The vendored kit itself is guarded by self-check, not linted."""
     config = context.config
     findings: list[Finding] = []
     if config.ts_paths is not None:
@@ -54,7 +51,6 @@ def unparsed_paths(findings: list[Finding]) -> set[str]:
 
 
 def was_recorded_unparsed(recorded: dict[str, int]) -> bool:
-    """Whether a file's baseline entries were counted while it did not parse, so they compare with a new count."""
     return any(rule in recorded for rule in PARSE_RULES)
 
 

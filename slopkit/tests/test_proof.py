@@ -1,5 +1,3 @@
-"""`slop.py proof`: the generated block against real test runs, red/green on a seeded bug, and the validator."""
-
 from __future__ import annotations
 
 import json

@@ -1,5 +1,3 @@
-"""conventions.md and conventions-map.json: every bullet cites checks the kit enables, or sits under Judgment."""
-
 from __future__ import annotations
 
 import json
@@ -23,13 +21,12 @@ PYTHON_SECTION = "Python"
 RUFF_CONFIG = "slopkit/ruff.toml"
 RUNNER_RULES = {*tsconfig.RUNNER_RULES, *pychecks.PYTHON_RULES}
 CITATION = re.compile(r" \[([^\]]+)\]$")
-MAX_LINES = 69
+MAX_LINES = 73
 MAX_BYTES = 5536
 OVER_SIZE = "conventions.md is loaded into every session: shorten it, or raise the cap with the reason on the ticket"
 
 
 def bullets() -> list[tuple[str, str, list[str]]]:
-    """Each bullet of conventions.md as (section, text without the citation, cited rule ids)."""
     found, section = [], ""
     for line in CONVENTIONS_MD.read_text(encoding="utf-8").splitlines():
         if line.startswith("## "):

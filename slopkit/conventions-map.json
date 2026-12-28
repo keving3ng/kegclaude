@@ -165,6 +165,14 @@
       ]
     },
     {
+      "section": "Comments",
+      "line": "No comments or docstrings",
+      "checks": [
+        "keg/no-comment",
+        "SLOP006"
+      ]
+    },
+    {
       "section": "Python",
       "line": "Type annotations, no `Any`",
       "checks": [

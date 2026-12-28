@@ -1,6 +1,3 @@
-//! PostToolUse hook for Write|Edit: format JS/TS with biome, lint shell scripts with shellcheck.
-//! Behaves identically to hooks/lint_on_write.py.
-
 use std::env;
 use std::fs::File;
 use std::io::Read;
@@ -19,12 +16,10 @@ const TOOL_TIMEOUT: Duration = Duration::from_secs(20);
 const SHEBANG_READ_BYTES: u64 = 200;
 const GUIDANCE: &str = "Fix these shellcheck findings before presenting the script:";
 
-/// Returns the file extension without the dot, or "" when there is none (like Python's `Path.suffix`).
 fn suffix_of(path: &Path) -> &str {
     path.extension().and_then(|ext| ext.to_str()).unwrap_or("")
 }
 
-/// Pure shebang parser: does this first line name sh or bash (directly or via env)?
 pub fn is_shell_shebang_line(first_line: &str) -> bool {
     let Some(rest) = first_line.strip_prefix("#!") else {
         return false;
@@ -60,7 +55,6 @@ pub fn is_shell_script(path: &Path) -> bool {
     SHELL_EXTENSIONS.contains(&suffix) || (suffix.is_empty() && has_shell_shebang(path))
 }
 
-/// Finds an executable on PATH, as `shutil.which` does.
 fn find_on_path(name: &str) -> Option<PathBuf> {
     let path_var = env::var_os("PATH")?;
     env::split_paths(&path_var)
@@ -68,15 +62,12 @@ fn find_on_path(name: &str) -> Option<PathBuf> {
         .find(|candidate| candidate.is_file())
 }
 
-/// Runs `child` to completion, capturing stdout, killing it after the timeout.
-/// Returns None on timeout or I/O failure.
 fn collect_stdout(mut child: Child) -> Option<String> {
     let mut stdout = child.stdout.take()?;
     let (sender, receiver) = mpsc::channel();
     thread::spawn(move || {
         let mut bytes = Vec::new();
         let outcome = stdout.read_to_end(&mut bytes).map(|_| bytes);
-        // The receiver may already have timed out; nothing to do then.
         let _ = sender.send(outcome);
     });
     let output = receiver.recv_timeout(TOOL_TIMEOUT);
@@ -124,7 +115,6 @@ fn format_with_biome(path: &Path) {
     }
 }
 
-/// Extracts `tool_input.file_path` when it names an existing regular file.
 pub fn file_path_from_payload(raw: &str) -> Option<PathBuf> {
     let payload: Value = serde_json::from_str(raw).ok()?;
     let file_path = payload.get("tool_input")?.get("file_path")?.as_str()?;
@@ -140,7 +130,6 @@ pub fn render_findings(findings: &str) -> String {
     json!({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": context}}).to_string()
 }
 
-/// Runs the hook for one payload and returns the text to print (None means print nothing).
 pub fn run(raw_payload: &str) -> Option<String> {
     let path = file_path_from_payload(raw_payload)?;
     if is_biome_file(&path) {

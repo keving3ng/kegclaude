@@ -1,5 +1,3 @@
-// One RuleTester for every keg rule: TypeScript parser, node:test as the runner, a fixed fake repo root.
-
 import { describe, it } from "node:test";
 
 import { RuleTester } from "eslint";

@@ -1,5 +1,3 @@
-"""Which rules the kit enables, asked of the real eslint and ruff. Shared by the guidance and conventions tests."""
-
 from __future__ import annotations
 
 import json
@@ -21,7 +19,6 @@ INSTALL_HINT = "kit dev dependencies are missing: run `npm ci` in slopkit/ first
 
 
 def eslint_rules() -> set[str]:
-    """Rules kegConfig enables for the fixture project, through the real eslint, plus the runner's eslint ids."""
     command = [str(ESLINT), "--print-config", "src/probe.ts"]
     printed = subprocess.run(command, cwd=TS_PROJECT, capture_output=True, text=True, check=True)
     rules = json.loads(printed.stdout)["rules"]
@@ -30,7 +27,6 @@ def eslint_rules() -> set[str]:
 
 
 def ruff_repo(repo: Path) -> Path:
-    """A repo whose ruff.toml extends the kit's, with an empty package at pkg/."""
     (repo / "tools/slopkit").mkdir(parents=True)
     (repo / "pkg").mkdir()
     shutil.copyfile(KIT_DIR / "ruff.toml", repo / "tools/slopkit/ruff.toml")
@@ -40,5 +36,4 @@ def ruff_repo(repo: Path) -> Path:
 
 
 def ruff_rules(repo: Path) -> set[str]:
-    """Rules the kit's ruff.toml enables for a repo whose ruff.toml extends it, through the real ruff."""
     return ruff_tool.enabled_rules(ruff_repo(repo), ("pkg",), VERSIONS)

@@ -1,5 +1,3 @@
-"""slop.py check, baseline, report and fix, run from a vendored copy against fake lint tools."""
-
 from __future__ import annotations
 
 import json
@@ -44,13 +42,13 @@ class CheckTest(FixtureRepoCase):
     def test_a_fixed_finding_fails_until_tighten_and_tighten_never_raises(self) -> None:
         self.init_baseline_on_main()
         self.write("src/a.ts", NEW_ANY)
-        self.write("py/a.py", "# VIOLATION F401\n# VIOLATION F401\n")
+        self.write("py/a.py", 'a = "VIOLATION F401 "\nb = "VIOLATION F401 "\n')
         checked = self.slop("check")
         self.assertEqual(checked.returncode, 1)
         self.assertIn("baseline --tighten", checked.stdout)
         self.assertEqual(self.slop("baseline", "--tighten").returncode, 0)
         self.assertEqual(self.baseline()["counts"], {"py/a.py": {"F401": 1}, "src/a.ts": {"fake/any": 1}})
-        self.write("py/a.py", "# VIOLATION F401\n")
+        self.write("py/a.py", 'a = "VIOLATION F401 "\n')
         self.assertEqual(self.slop("check").returncode, 0)
 
     def test_tsconfig_without_strict_is_a_finding(self) -> None:
@@ -149,12 +147,12 @@ class UnparsedFileTest(FixtureRepoCase):
         self.write("py/slow.py", sleeps)
         self.init_baseline_on_main()
         self.assertEqual(self.baseline()["counts"]["py/slow.py"], {"SLOP003": 2})
-        self.write("py/slow.py", sleeps + "def broken(:  # VIOLATION invalid-syntax\n")
+        self.write("py/slow.py", sleeps + 'def broken(:  "VIOLATION invalid-syntax "\n')
         tightened = self.slop("baseline", "--tighten")
         self.assertEqual(self.baseline()["counts"].get("py/slow.py"), {"SLOP003": 2}, tightened.stdout)
 
     def test_tighten_still_lowers_a_file_whose_parse_error_is_already_in_the_baseline(self) -> None:
-        broken = "def broken(:  # VIOLATION invalid-syntax\n"
+        broken = 'def broken(:  "VIOLATION invalid-syntax "\n'
         self.write("py/legacy.py", broken * 2)
         self.init_baseline_on_main()
         self.write("py/legacy.py", broken)
@@ -167,7 +165,7 @@ class UnparsedFileTest(FixtureRepoCase):
         self.write("py/slow.py", sleeps)
         self.init_baseline_on_main()
         (self.repo / "py/slow.py").unlink()
-        self.write("py/moved.py", sleeps + "def broken(:  # VIOLATION invalid-syntax\n")
+        self.write("py/moved.py", sleeps + 'def broken(:  "VIOLATION invalid-syntax "\n')
         renamed = self.slop("baseline", "--rename", "py/slow.py", "py/moved.py")
         self.assertEqual(renamed.returncode, EXIT_CANNOT_RUN, renamed.stdout)
         self.assertIn("py/moved.py does not parse", renamed.stderr)
@@ -185,7 +183,6 @@ class LateBaselineTest(FixtureRepoCase):
 
 
 class RatchetBypassTest(FixtureRepoCase):
-    """Regressions for the 2026-12-09 security review: four ways findings could slip past the ratchet."""
 
     def test_inline_suppressions_do_not_hide_findings(self) -> None:
         self.init_baseline_on_main()

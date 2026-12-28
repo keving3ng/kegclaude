@@ -1,5 +1,3 @@
-"""The kit's ruff.toml under the real ruff: code it must accept, and code it must still report."""
-
 from __future__ import annotations
 
 import sys

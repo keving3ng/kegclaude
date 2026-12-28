@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""The one lint entry point in every repo that vendors the kit.
-
-Run from the repo root: python3 tools/slopkit/slop.py <command>
-Python 3.11+, standard library only.
-"""
 
 from __future__ import annotations
 
@@ -19,6 +14,7 @@ from sloplib.redgreen import RedGreenError
 from sloplib.runner import Context, load_context
 from sloplib.toolrun import ToolError
 
+DESCRIPTION = "The one lint entry point in every repo that vendors the kit."
 KIT_DIR = Path(__file__).resolve().parent
 KIT_SOURCE_MARKERS = ("sync.py", "templates")
 EXIT_OK = 0
@@ -126,7 +122,7 @@ def add_baseline_parser(subparsers: argparse._SubParsersAction[argparse.Argument
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="slop.py", description=__doc__)
+    parser = argparse.ArgumentParser(prog="slop.py", description=DESCRIPTION)
     subparsers = parser.add_subparsers(dest="command", required=True)
     self_check = subparsers.add_parser("self-check", help="verify the vendored kit against MANIFEST.json")
     self_check.set_defaults(handler=run_self_check)

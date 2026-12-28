@@ -1,5 +1,3 @@
-"""verify_session_load.sh with a fake claude binary: pass, missing headings named, one call, list matches the files."""
-
 from __future__ import annotations
 
 import json
@@ -15,8 +13,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "verify_session_load.sh"
 EXPECTED = REPO_ROOT / "scripts" / "expected_headings.txt"
 TRACKED_FILES = ("conventions.md", "tools.md")
-# The ~/code router lives in the wiki repo (~/code/wiki/workspace-router.md); its headings stay in the
-# expected list so a live session is still checked for them, but this repo cannot read the file in CI.
 EXTERNAL_FILES = ("workspace-router.md",)
 
 

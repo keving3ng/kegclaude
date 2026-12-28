@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""Generate the environment reference in README.md from ~/.claude, or check that it is current.
-
-Reads ~/.claude/settings.json (enabledPlugins, hooks, statusLine, scalar settings, mcpServers names)
-and ~/.claude/skills/*/SKILL.md frontmatter (name, description). Writes the result between
-<!-- generated:env:start --> and <!-- generated:env:end --> in README.md.
-
-It never prints anything from the settings `env` or `permissions` blocks, or any setting whose name
-looks like a secret. Standard library only.
-
-  python3 scripts/render_env_reference.py          rewrite the generated block
-  python3 scripts/render_env_reference.py --check  exit 1 and print a diff when README is stale
-"""
 
 from __future__ import annotations
 
@@ -21,11 +9,11 @@ import re
 import sys
 from pathlib import Path
 
+DESCRIPTION = "Generate the environment reference in README.md from ~/.claude, or check that it is current."
 START_MARKER = "<!-- generated:env:start -->"
 END_MARKER = "<!-- generated:env:end -->"
 STALE_MESSAGE = "README is stale: run python3 scripts/render_env_reference.py and commit"
 
-# Top-level settings that are never rendered as scalars: structured blocks, or blocks that hold secrets.
 NEVER_RENDERED_KEYS = frozenset({"env", "permissions"})
 SECRET_LOOKING_KEY = re.compile(r"key|token|secret|password|credential|helper", re.IGNORECASE)
 MAX_COMMAND_CHARS = 140
@@ -169,7 +157,7 @@ def replace_block(readme: str, block: str) -> str:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("--check", action="store_true", help="exit 1 with a diff if README is stale")
     parser.add_argument("--home", type=Path, default=Path.home())
     parser.add_argument("--readme", type=Path, default=REPO_ROOT / "README.md")
