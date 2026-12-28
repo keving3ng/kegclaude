@@ -177,6 +177,62 @@ class HookProtocolTest(unittest.TestCase):
                 result = run_hook(payload)
                 self.assertEqual('"permissionDecision": "deny"' in result.stdout, denied)
 
+    def assert_denied_from(self, cwd: str, commands: tuple[str, ...]) -> None:
+        for command in commands:
+            with self.subTest(command=command):
+                result = run_hook({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd})
+                self.assertIn('"permissionDecision": "deny"', result.stdout)
+
+    def test_force_delete_after_a_shell_keyword_is_denied(self) -> None:
+        commands = (
+            "if true; then rm -rf data; fi",
+            "for name in a; do rm -rf data; done",
+            "! rm -rf data",
+            "if false; then echo; else git reset --hard; fi",
+            "if true; then bash <<'EOF'\nrm -rf data\nEOF\nfi",
+            "then bash <<'EOF'\nrm -rf data\nEOF",
+        )
+        self.assert_denied_from("/srv", commands)
+
+    def test_heredoc_to_ssh_has_an_unknown_directory(self) -> None:
+        commands = ("ssh host <<'EOF'\nrm -rf data\nEOF", "ssh host bash <<'EOF'\nrm -rf data\nEOF")
+        self.assert_denied_from("/private/tmp/scratch", commands)
+
+    def test_env_and_sudo_chdir_out_of_tmp_is_denied(self) -> None:
+        commands = (
+            "env -C /srv rm -rf data",
+            "env -C/srv rm -rf data",
+            "env --chdir=/srv rm -rf data",
+            "env -iC /srv rm -rf data",
+            "sudo -D /srv rm -rf data",
+            "sudo --chdir /srv rm -rf data",
+            "sudo --chdir=/srv bash -c 'rm -rf data'",
+        )
+        self.assert_denied_from("/private/tmp/scratch", commands)
+
+    def test_find_exec_outside_tmp_is_denied(self) -> None:
+        commands = (
+            "find /srv -name cache -exec rm -rf {} +",
+            "find /tmp/a /srv -exec rm -rf {}/cache \\;",
+            "find /srv -exec sh -c 'rm -rf {}' \\;",
+            "find /srv -execdir rm -rf cache \\;",
+            "find /srv -okdir rm -rf {} \\;",
+        )
+        self.assert_denied_from("/private/tmp/scratch", commands)
+
+    def test_stricter_guard_still_allows_deletes_inside_tmp(self) -> None:
+        commands = (
+            "find . -name cache -exec rm -rf {} +",
+            "find /tmp/scratch/a -execdir rm -rf {} +",
+            "env -C sub rm -rf data",
+            "if true; then rm -rf data; fi",
+        )
+        for command in commands:
+            with self.subTest(command=command):
+                payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": "/private/tmp/scratch"}
+                result = run_hook(payload)
+                self.assertEqual(result.stdout, "")
+
     def test_unreadable_payload_prints_nothing(self) -> None:
         result = subprocess.run([sys.executable, str(HOOK)], input="not json", capture_output=True, text=True, check=False)
         self.assertEqual((result.returncode, result.stdout), (0, ""))

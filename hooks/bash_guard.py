@@ -23,8 +23,13 @@ DEFAULT_BRANCHES = frozenset({"main", "master"})
 WHOLE_TREE = frozenset({".", "./", ":/", ":/.", "*", ":(top)", ":(top)."})
 TMP_ROOTS = ("/tmp", "/private/tmp")
 CD_COMMANDS = frozenset({"cd", "pushd"})
-WORDS_BEFORE_CD = frozenset({"if", "then", "else", "elif", "do", "while", "until", "!", "builtin"})
+SHELL_KEYWORDS = frozenset({"if", "then", "else", "elif", "do", "while", "until", "!", "builtin"})
 MAX_POSSIBLE_DIRS = 16
+CHDIR_OPTS = {"env": ("C", "--chdir"), "sudo": ("D", "--chdir")}
+EXEC_ACTIONS = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
+EXEC_IN_FOUND_DIR = frozenset({"-execdir", "-okdir"})
+FIND_FLAGS = frozenset({"-H", "-L", "-P", "-E", "-X", "-d", "-s", "-x", "-f"})
+FIND_EXPRESSION_STARTS = frozenset({"!", "(", ")", ","})
 
 PREFIX_VALUE_OPTS = {
     "sudo": frozenset({"-u", "-g", "-h", "-C", "-D", "-p", "-r", "-t", "-U", "-T"}),
@@ -130,16 +135,45 @@ def substitutions(command: str) -> list[str]:
     return found
 
 
-def strip_prefixes(argv: list[str]) -> list[str]:
+def chdir_option(head: str, argv: list[str]) -> tuple[str, int] | None:
+    if head not in CHDIR_OPTS:
+        return None
+    letter, long_name = CHDIR_OPTS[head]
+    word, following = argv[0], argv[1] if len(argv) > 1 else ""
+    if word == long_name:
+        return following, 2
+    if word.startswith(long_name + "="):
+        return word.removeprefix(long_name + "="), 1
+    flags = short_flags(word)
+    for index, flag in enumerate(flags):
+        if flag == letter:
+            attached = flags[index + 1 :]
+            return (attached, 1) if attached else (following, 2)
+        if f"-{flag}" in PREFIX_VALUE_OPTS[head]:
+            return None
+    return None
+
+
+def skip_prefix_options(head: str, argv: list[str], chdirs: list[str] | None) -> list[str]:
+    while argv and argv[0].startswith("-") and argv[0] != "-":
+        chdir = chdir_option(head, argv)
+        if chdir is None:
+            argv = argv[2:] if argv[0] in PREFIX_VALUE_OPTS[head] else argv[1:]
+            continue
+        target, used = chdir
+        argv = argv[used:]
+        if chdirs is not None:
+            chdirs.append(target)
+    return argv
+
+
+def strip_prefixes(argv: list[str], chdirs: list[str] | None = None) -> list[str]:
     while argv:
         head = basename(argv[0])
         if ASSIGNMENT.match(argv[0]):
             argv = argv[1:]
         elif head in PREFIX_VALUE_OPTS:
-            value_opts = PREFIX_VALUE_OPTS[head]
-            argv = argv[1:]
-            while argv and argv[0].startswith("-") and argv[0] != "-":
-                argv = argv[2:] if argv[0] in value_opts else argv[1:]
+            argv = skip_prefix_options(head, argv[1:], chdirs)
             if head == "timeout" and argv:
                 argv = argv[1:]
             if head == "xargs" and argv and basename(argv[0]) == "rm":
@@ -147,6 +181,10 @@ def strip_prefixes(argv: list[str]) -> list[str]:
         else:
             break
     return argv
+
+
+def command_words(argv: list[str], chdirs: list[str] | None = None) -> list[str]:
+    return strip_prefixes(list(dropwhile(lambda word: word in SHELL_KEYWORDS, argv)), chdirs)
 
 
 def split_options(args: list[str], value_opts: frozenset[str]) -> tuple[list[str], list[str]]:
@@ -183,7 +221,7 @@ def cd_destination(target: str, base: str | None) -> str | None:
 
 
 def add_cd_destinations(argv: list[str], dirs: set[str | None]) -> None:
-    words = strip_prefixes(list(dropwhile(lambda word: word in WORDS_BEFORE_CD, argv)))
+    words = command_words(argv)
     if not words or words[0] not in CD_COMMANDS:
         return
     _, targets = split_options(words[1:], frozenset())
@@ -376,23 +414,51 @@ def ssh_remote(args: list[str]) -> str | None:
     return " ".join(args[i + 1 :]) if i + 1 < len(args) else None
 
 
+def find_roots(args: list[str]) -> list[str]:
+    roots: list[str] = []
+    i = 0
+    while i < len(args) and (args[i] in FIND_FLAGS or args[i] == "-D" or args[i].startswith("-O")):
+        i += 2 if args[i] == "-D" else 1
+    while i < len(args) and not args[i].startswith("-") and args[i] not in FIND_EXPRESSION_STARTS:
+        roots.append(args[i])
+        i += 1
+    return roots or ["."]
+
+
+def exec_command(words: list[str]) -> list[str]:
+    inner: list[str] = []
+    for word in words:
+        if word in {";", "+"}:
+            break
+        inner.append(word)
+    return inner
+
+
 def check_find_exec(args: list[str], dirs: set[str | None]) -> list[Denial]:
     denials: list[Denial] = []
+    roots = find_roots(args)
     for i, word in enumerate(args):
-        if word in {"-exec", "-execdir", "-ok", "-okdir"}:
-            inner = []
-            for part in args[i + 1 :]:
-                if part in {";", "+"}:
-                    break
-                inner.append(part)
-            denials += check_argv(inner, dirs)[0]
+        if word not in EXEC_ACTIONS:
+            continue
+        inner = exec_command(args[i + 1 :])
+        run_dirs = set(dirs)
+        if word in EXEC_IN_FOUND_DIR:
+            run_dirs.update(cd_destination(root, base) for root in roots for base in dirs)
+        commands = [inner]
+        if any("{}" in part for part in inner):
+            commands += [[part.replace("{}", root) for part in inner] for root in roots]
+        for command in commands:
+            denials += check_argv(command, run_dirs)[0]
     return denials
 
 
 def check_argv(argv: list[str], dirs: set[str | None]) -> tuple[list[Denial], bool]:
-    argv = strip_prefixes(argv)
+    chdirs: list[str] = []
+    argv = command_words(argv, chdirs)
     if not argv:
         return [], False
+    for target in chdirs:
+        dirs = dirs | {cd_destination(target, base) for base in dirs}
     head, rest = basename(argv[0]), argv[1:]
     uses_db = any(basename(word) in DB_CLIENTS for word in argv)
     if head == "git":
@@ -416,7 +482,7 @@ def check_argv(argv: list[str], dirs: set[str | None]) -> tuple[list[Denial], bo
 
 def heads(line: str) -> set[str]:
     try:
-        argvs = [strip_prefixes(seg) for seg in segments(tokenize(line))]
+        argvs = [command_words(seg) for seg in segments(tokenize(line))]
     except ValueError:
         return set(SHELLS)
     return {basename(argv[0]) for argv in argvs if argv}
@@ -449,8 +515,9 @@ def check_command(command: str, dirs: set[str | None]) -> tuple[list[Denial], bo
         denials += found
         uses_db = uses_db or db
     for intro, body in bodies:
-        if heads(intro) & (SHELLS | {"ssh"}):
-            found, db = check_command(body, set(dirs))
+        fed_to = heads(intro)
+        if fed_to & (SHELLS | {"ssh"}):
+            found, db = check_command(body, {None} if "ssh" in fed_to else set(dirs))
             denials += found
             uses_db = uses_db or db
     return denials, uses_db
