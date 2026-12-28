@@ -275,7 +275,8 @@ class LineCheckTest(unittest.TestCase):
 
 class StdlibOnlyTest(unittest.TestCase):
     def test_the_runner_imports_only_the_standard_library_and_itself(self) -> None:
-        sources = [KIT_DIR / "slop.py", KIT_DIR / "sync.py", *sorted((KIT_DIR / "sloplib").glob("*.py"))]
+        entries = [KIT_DIR / name for name in ("slop.py", "slop_cli.py", "sync.py")]
+        sources = [*entries, *sorted((KIT_DIR / "sloplib").glob("*.py"))]
         allowed = set(sys.stdlib_module_names) | {"sloplib"}
         for source in sources:
             imported = set()

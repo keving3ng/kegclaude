@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from sloplib.findings import Finding, relative_path
+from sloplib.repofiles import is_under, repo_files
 from sloplib.toolrun import ToolError, run_for_json, run_tool
 
 NAME = "eslint"
@@ -14,6 +15,8 @@ IGNORED_INLINE_CONFIG_RULE = "eslint/ignored-inline-config"
 RUNNER_RULES = (PARSE_ERROR_RULE, IGNORED_INLINE_CONFIG_RULE)
 PROBE_FILE_NAME = "__slop_probe__.ts"
 SEVERITY_OFF = (0, "off")
+TYPESCRIPT_SUFFIXES = frozenset({".ts", ".tsx", ".mts", ".cts"})
+UNLINTED_DIRECTORY_NAMES = frozenset({"dist", "build", "coverage", "node_modules"})
 LINT_FLAGS = ("--format", "json", "--no-inline-config")
 END_OF_OPTIONS = "--"
 MISSING_PACKAGE = re.compile(r"Cannot find (?:package|module) '([^']+)'")
@@ -55,7 +58,23 @@ def _file_findings(root: Path, result: dict[str, Any]) -> list[Finding]:
     ]
 
 
+def _is_never_linted(path: str) -> bool:
+    candidate = PurePosixPath(path)
+    return candidate.suffix in TYPESCRIPT_SUFFIXES and not UNLINTED_DIRECTORY_NAMES.isdisjoint(candidate.parts[:-1])
+
+
+def _refuse_never_linted(root: Path, paths: tuple[str, ...]) -> None:
+    hidden = [path for path in repo_files(root) if is_under(path, paths) and _is_never_linted(path)]
+    if hidden:
+        directories = ", ".join(sorted(UNLINTED_DIRECTORY_NAMES))
+        raise ToolError(
+            f"eslint never lints TypeScript under a directory named {directories}: {', '.join(hidden)}. "
+            "Rename the directory, or if this is build output remove it from git and add it to .gitignore"
+        )
+
+
 def lint(root: Path, paths: tuple[str, ...], versions: dict[str, Any]) -> list[Finding]:
+    _refuse_never_linted(root, paths)
     results = _run_for_json([*LINT_FLAGS, END_OF_OPTIONS, *paths], root, versions)
     if not isinstance(results, list):
         raise ToolError("eslint printed JSON that is not a list of file results")

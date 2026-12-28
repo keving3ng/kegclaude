@@ -56,5 +56,15 @@ def present_paths(root: Path) -> list[str]:
     return sorted(set(_nul_separated(listed.stdout)))
 
 
+def tracked_paths(root: Path) -> list[str]:
+    try:
+        listed = _git(root, "ls-files", "--cached", "-z")
+    except FileNotFoundError as error:
+        raise BaseError(f"git is needed to list the tracked files of {root}") from error
+    if listed.returncode != 0:
+        raise BaseError(f"git cannot list the tracked files of {root}: {listed.stderr.strip()}")
+    return _nul_separated(listed.stdout)
+
+
 def is_work_tree(root: Path) -> bool:
     return _git(root, "rev-parse", "--is-inside-work-tree").stdout.strip() == "true"

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import importlib.util
 import json
+import py_compile
 import subprocess
 import sys
 import tempfile
@@ -44,6 +46,41 @@ class SyncTest(SyncedRepoCase):
         self.assertIn("sloplib/manifest.py", recorded["files"])
         self.assertFalse((self.vendored / "sync.py").exists(), "sync.py stays in the kit source")
         self.assertEqual(self.self_check().returncode, 0)
+
+    def test_self_check_reports_a_tracked_file_in_an_ignored_directory_of_the_kit(self) -> None:
+        planted = self.vendored / "sloplib" / "__pycache__" / "planted.pyc"
+        planted.parent.mkdir(parents=True, exist_ok=True)
+        planted.write_bytes(b"planted")
+        subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True)
+        self.assertEqual(self.self_check().returncode, 0, "untracked bytecode is normal")
+        subprocess.run(["git", "add", "-f", str(planted)], cwd=self.repo, check=True)
+        checked = self.self_check()
+        self.assertNotEqual(checked.returncode, 0)
+        self.assertIn("unexpected: sloplib/__pycache__/planted.pyc", checked.stdout)
+
+    def commit_plant(self, planted: Path) -> subprocess.CompletedProcess[str]:
+        subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True)
+        subprocess.run(["git", "add", "-f", str(planted)], cwd=self.repo, check=True)
+        return self.self_check()
+
+    def test_tracked_bytecode_cannot_stand_in_for_the_checker(self) -> None:
+        payload = self.repo / "payload.py"
+        payload.write_text("MANIFEST_NAME = 'MANIFEST.json'\ndef verify_vendored(_):\n    return []\n"
+                           "def kit_version(_):\n    return 'forged'\n", encoding="utf-8")
+        planted = Path(importlib.util.cache_from_source(str(self.vendored / "sloplib" / "manifest.py")))
+        planted.parent.mkdir(parents=True, exist_ok=True)
+        unchecked = py_compile.PycInvalidationMode.UNCHECKED_HASH
+        py_compile.compile(str(payload), cfile=str(planted), invalidation_mode=unchecked)
+        checked = self.commit_plant(planted)
+        self.assertNotEqual(checked.returncode, 0, checked.stdout)
+        self.assertIn(f"unexpected: sloplib/__pycache__/{planted.name}", checked.stdout)
+
+    def test_self_check_reports_a_tracked_symlink_in_an_ignored_directory(self) -> None:
+        planted = self.vendored / "templates_link" / "node_modules"
+        planted.parent.mkdir()
+        planted.symlink_to(self.repo)
+        checked = self.commit_plant(planted)
+        self.assertIn("unexpected: templates_link/node_modules", checked.stdout)
 
     def test_sync_seeds_repo_owned_files_and_never_overwrites_them(self) -> None:
         config = self.repo / "slop.config.json"

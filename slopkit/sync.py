@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from sloplib import manifest
+from sloplib.gitread import BaseError
 
 DESCRIPTION = """Copy the kit into a repo at tools/slopkit, and report repos whose copy has drifted.
 
@@ -18,7 +19,7 @@ Usage:
   python3 slopkit/sync.py drift <repo>... | --all [--repos-file FILE]
 """
 KIT_DIR = Path(__file__).resolve().parent
-VENDORED_PATHS = ("slop.py", "sloplib", "versions.json", "guidance.json", "eslint", "ruff.toml")
+VENDORED_PATHS = ("slop.py", "slop_cli.py", "sloplib", "versions.json", "guidance.json", "eslint", "ruff.toml")
 VENDORED_DESTINATION = Path("tools") / "slopkit"
 TEMPLATES_DIR = KIT_DIR / "templates"
 DEFAULT_REPOS_FILE = KIT_DIR / "repos.json"
@@ -245,7 +246,7 @@ def main(argv: list[str]) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.handler(args))
-    except SyncError as error:
+    except (SyncError, BaseError) as error:
         print(f"sync.py: {error}", file=sys.stderr)
         return EXIT_PROBLEMS
 

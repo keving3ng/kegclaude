@@ -51,6 +51,16 @@ class CheckTest(FixtureRepoCase):
         self.write("py/a.py", 'a = "VIOLATION F401 "\n')
         self.assertEqual(self.slop("check").returncode, 0)
 
+    def test_tracked_typescript_under_a_directory_eslint_ignores_cannot_run(self) -> None:
+        self.write("src/build/hidden.ts", NEW_ANY)
+        self.write("src/node_modules/hidden.ts", NEW_ANY)
+        self.git("add", "-f", "src/node_modules")
+        self.commit("hidden")
+        checked = self.slop("check")
+        self.assertEqual(checked.returncode, EXIT_CANNOT_RUN, checked.stdout)
+        self.assertIn("src/build/hidden.ts", checked.stderr)
+        self.assertIn("src/node_modules/hidden.ts", checked.stderr)
+
     def test_tsconfig_without_strict_is_a_finding(self) -> None:
         self.write("tsconfig.json", '{ // comment\n "compilerOptions": { "strict": false, }, }')
         checked = self.slop("check")
