@@ -55,6 +55,8 @@ The same conventions, set in `slopkit/ruff.toml` (vendored to `tools/slopkit/ruf
 - **One responsibility per function** — if it does two things, split it. Extract a module only for a responsibility that changes on its own; order of steps and decisions stay in the caller (`docs/modular-orchestration.md` in kegclaude)
 - **Names explain intent, not implementation** — `getUserById`, `isEligible`
 - **Surface errors at the boundary** where the user or caller can act on them; log with context before re-throwing
+- **Unknown is not empty** — a failed, partial or unreadable result shows as failed or incomplete, never as zero, none, healthy or saved; mark something sent or done only after it happened
+- **Every path of a change** — for a new or changed status, write or message, handle failure, retry and restart, and every other code path that does the same job; a bug fix checks those paths too
 - **Explicit state** — mutations and side effects are obvious from the call site
 - **No clever tricks, no comments** — code, tests, shell, YAML and Dockerfiles carry no comments or docstrings: rewrite until it needs none, and a reason or shortcut goes on the ticket. Before deleting a comment that justifies a choice, check the code and fix it if wrong. Exempt: shebang lines, generated or vendored files (fix at the source), Markdown (`docs/no-comments-rule.md` in kegclaude)
 - **One concept per file** — split unrelated exports

@@ -21,6 +21,8 @@ Every finding carries a command or test that reproduces it. A finding without on
 - **Unique coverage cut**: a contract, security or regression test removed or weakened without naming the deleted code it guarded, the retired contract, or another test that catches the same failure.
 - **Secrets**: a key, token, password, `.env` value or credential in code, config, tests, logs, error messages or API responses.
 - **Swallowed errors**: an empty catch, a catch that only returns, continues or ignores the error, or an error that is lost instead of returned, logged with context or shown to the user.
+- **Unknown shown as fine**: a failed, partial or unreadable result (a non-OK response, a non-zero exit, a wrong shape, a capped read) treated as zero, none, healthy, saved, sent or done.
+- **Missed path**: a changed status, write or message left wrong after a failure, retry or restart, or a sibling path the reviewer shows has the same bug or now disagrees with the change.
 
 ### Must fix (not blockers on their own)
 
@@ -44,7 +46,7 @@ A blocker is a verified finding in the Blockers list: the reviewer ran the comma
 
 ## Where each base rule comes from
 
-The base holds the six rules the ticket names. All but the first are already in [conventions.md](../conventions.md) (`Judgment`, `Error Handling`) or in at least one of the four repo sections read for this doc (see Sources).
+The base holds the six rules the ticket names, plus two from the bug review of 27 Dec 2026 (AGENTCONFIG-64). All but the first are already in [conventions.md](../conventions.md) (`Judgment`, `Error Handling`) or in at least one of the four repo sections read for this doc (see Sources).
 
 | Base rule | Already in |
 |---|---|
@@ -54,6 +56,8 @@ The base holds the six rules the ticket names. All but the first are already in 
 | Test value: cited test or stated no-test reason accepted, unique coverage kept, no test with no distinct failure | [test-value-rules.md](test-value-rules.md) (AGENTCONFIG-53), building on conventions.md `Tests`. |
 | No secrets in code or logs | All four repo sections. |
 | Errors surfaced, not swallowed | conventions.md `Error Handling` and Judgment ("Surface errors at the boundary"); overpour and vivisualizer. |
+| Unknown shown as fine | conventions.md Judgment `Unknown is not empty`. |
+| Missed path | conventions.md Judgment `Every path of a change`. |
 | What counts as a blocker | The Blockers / Not blockers split all four repos use, plus [review-finding-format.md](review-finding-format.md). |
 
 ## How a repo adds its own rules
