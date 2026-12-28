@@ -153,6 +153,26 @@ class UnparsedFileTest(FixtureRepoCase):
         tightened = self.slop("baseline", "--tighten")
         self.assertEqual(self.baseline()["counts"].get("py/slow.py"), {"SLOP003": 2}, tightened.stdout)
 
+    def test_tighten_still_lowers_a_file_whose_parse_error_is_already_in_the_baseline(self) -> None:
+        broken = "def broken(:  # VIOLATION invalid-syntax\n"
+        self.write("py/legacy.py", broken * 2)
+        self.init_baseline_on_main()
+        self.write("py/legacy.py", broken)
+        self.slop("baseline", "--tighten")
+        self.assertEqual(self.baseline()["counts"]["py/legacy.py"], {"ruff/invalid-syntax": 1})
+        self.assertEqual(self.slop("check").returncode, 0)
+
+    def test_rename_to_a_file_that_does_not_parse_is_refused_and_keeps_the_entries(self) -> None:
+        sleeps = "import time\n\ntime.sleep(1)\n"
+        self.write("py/slow.py", sleeps)
+        self.init_baseline_on_main()
+        (self.repo / "py/slow.py").unlink()
+        self.write("py/moved.py", sleeps + "def broken(:  # VIOLATION invalid-syntax\n")
+        renamed = self.slop("baseline", "--rename", "py/slow.py", "py/moved.py")
+        self.assertEqual(renamed.returncode, EXIT_CANNOT_RUN, renamed.stdout)
+        self.assertIn("py/moved.py does not parse", renamed.stderr)
+        self.assertEqual(self.baseline()["counts"]["py/slow.py"], {"SLOP003": 1})
+
 
 class LateBaselineTest(FixtureRepoCase):
     def test_a_baseline_added_after_the_kit_was_adopted_fails_against_the_base(self) -> None:

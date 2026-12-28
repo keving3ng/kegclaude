@@ -13,6 +13,8 @@ from sloplib.findings import Finding, is_vendored_kit
 from sloplib.guidance import load_guidance
 from sloplib.manifest import VERSIONS_NAME
 
+PARSE_RULES = (eslint_tool.PARSE_ERROR_RULE, ruff_tool.SYNTAX_ERROR_RULE)
+
 
 @dataclass(frozen=True)
 class Context:
@@ -48,8 +50,12 @@ def collect_findings(context: Context) -> list[Finding]:
 
 
 def unparsed_paths(findings: list[Finding]) -> set[str]:
-    parse_rules = (eslint_tool.PARSE_ERROR_RULE, ruff_tool.SYNTAX_ERROR_RULE)
-    return {finding.path for finding in findings if finding.rule in parse_rules}
+    return {finding.path for finding in findings if finding.rule in PARSE_RULES}
+
+
+def was_recorded_unparsed(recorded: dict[str, int]) -> bool:
+    """Whether a file's baseline entries were counted while it did not parse, so they compare with a new count."""
+    return any(rule in recorded for rule in PARSE_RULES)
 
 
 def enabled_rules(context: Context) -> set[str]:

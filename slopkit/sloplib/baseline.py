@@ -96,12 +96,12 @@ def from_pairs(pairs: dict[tuple[str, str], int]) -> Counts:
     return counts
 
 
-def tightened_counts(allowed: Counts, current: Counts, unparsed: set[str]) -> Counts:
-    """Lower each entry to the current count and drop zeros. Never raises or adds an entry."""
+def tightened_counts(allowed: Counts, current: Counts, kept: set[str]) -> Counts:
+    """Lower each entry to the current count and drop zeros, except in `kept` paths. Never raises or adds an entry."""
     pairs = {}
     for path, rule in keys_of(allowed):
         recorded = count_at(allowed, path, rule)
-        pairs[(path, rule)] = recorded if path in unparsed else min(recorded, count_at(current, path, rule))
+        pairs[(path, rule)] = recorded if path in kept else min(recorded, count_at(current, path, rule))
     return from_pairs(pairs)
 
 
