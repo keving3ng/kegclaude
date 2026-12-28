@@ -220,11 +220,50 @@ class HookProtocolTest(unittest.TestCase):
         )
         self.assert_denied_from("/private/tmp/scratch", commands)
 
+    def test_heredoc_shell_runs_in_the_chdir_of_its_prefix(self) -> None:
+        commands = ("env -C /srv bash <<'EOF'\nrm -rf data\nEOF", "sudo -D /srv bash <<'EOF'\nrm -rf data\nEOF")
+        self.assert_denied_from("/private/tmp/scratch", commands)
+
+    def test_find_start_paths_after_flags_are_read_or_unknown(self) -> None:
+        commands = (
+            "find -- /srv -exec rm -rf {}/cache +",
+            "find -LE /srv -execdir rm -rf cache +",
+            "find -f /srv -execdir rm -rf cache +",
+            "find -Hf /srv -execdir rm -rf cache +",
+            "find -Z /srv -execdir rm -rf cache +",
+            "find -f/srv -execdir rm -rf cache +",
+        )
+        self.assert_denied_from("/private/tmp/scratch", commands)
+
+    def test_abbreviated_chdir_options_count(self) -> None:
+        commands = (
+            "env --chd=/srv rm -rf data",
+            "env --c /srv rm -rf data",
+            "sudo --chd /srv rm -rf data",
+            "sudo --chdi=/srv rm -rf data",
+            "sudo --ch=/tmp/a rm -rf data",
+            "sudo --ch /tmp/a rm -rf data",
+            "sudo --c rm -rf data",
+        )
+        self.assert_denied_from("/private/tmp/scratch", commands)
+
+    def test_escaped_find_operators_do_not_hide_later_actions(self) -> None:
+        commands = (
+            "find /srv \\( -name x \\) -exec rm -rf {} +",
+            "find . \\( -name a -o -name b \\) -exec echo {} \\; -exec rm -rf /srv/x \\;",
+            "find /tmp/a -exec true \\; -exec rm -rf /srv \\;",
+            "find /tmp/a -exec true ';' -exec rm -rf /srv \";\"",
+            "find /srv '(' -name x ')' -execdir rm -rf cache \\;",
+            "bash -c 'find /tmp/a -exec true \\; -exec rm -rf /srv +'",
+        )
+        self.assert_denied_from("/private/tmp/scratch", commands)
+
     def test_stricter_guard_still_allows_deletes_inside_tmp(self) -> None:
         commands = (
             "find . -name cache -exec rm -rf {} +",
             "find /tmp/scratch/a -execdir rm -rf {} +",
             "env -C sub rm -rf data",
+            "find /tmp/scratch \\( -name a \\) -exec echo {} \\; -exec rm -rf {} +",
             "if true; then rm -rf data; fi",
         )
         for command in commands:

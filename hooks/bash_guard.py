@@ -25,10 +25,16 @@ TMP_ROOTS = ("/tmp", "/private/tmp")
 CD_COMMANDS = frozenset({"cd", "pushd"})
 SHELL_KEYWORDS = frozenset({"if", "then", "else", "elif", "do", "while", "until", "!", "builtin"})
 MAX_POSSIBLE_DIRS = 16
-CHDIR_OPTS = {"env": ("C", "--chdir"), "sudo": ("D", "--chdir")}
+CHDIR_OPTS = {"env": ("C", "--chdir", "--c"), "sudo": ("D", "--chdir", "--chd")}
+UNKNOWN_PATH = "$UNKNOWN"
+LITERAL_OPERATORS = {";": "\x01", "(": "\x02", ")": "\x03"}
+OPERATORS_BY_MARK = str.maketrans({mark: operator for operator, mark in LITERAL_OPERATORS.items()})
+LITERAL_OPERATOR = re.compile(r"""\\(.)|(['"])([;()])\2|'[^']*'|"(?:\\.|[^"\\])*\"""", re.DOTALL)
 EXEC_ACTIONS = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
 EXEC_IN_FOUND_DIR = frozenset({"-execdir", "-okdir"})
-FIND_FLAGS = frozenset({"-H", "-L", "-P", "-E", "-X", "-d", "-s", "-x", "-f"})
+FIND_FLAG_CLUSTER = re.compile(r"^-[HLPEXdsx]+$")
+FIND_PATH_FLAG = re.compile(r"^-[HLPEXdsx]*f$")
+FIND_PRIMARY = re.compile(r"^-[A-Za-z][A-Za-z0-9_]+$")
 FIND_EXPRESSION_STARTS = frozenset({"!", "(", ")", ","})
 
 PREFIX_VALUE_OPTS = {
@@ -59,6 +65,11 @@ def tokenize(command: str) -> list[str]:
     lexer = shlex.shlex(command.replace("\n", " ; "), posix=True, punctuation_chars=";&|()<>")
     lexer.whitespace_split = True
     return list(lexer)
+
+
+def mark_literal(match: re.Match[str]) -> str:
+    operator = match.group(1) or match.group(3)
+    return LITERAL_OPERATORS.get(operator, match.group(0))
 
 
 def segments(tokens: list[str]) -> list[list[str]]:
@@ -138,12 +149,16 @@ def substitutions(command: str) -> list[str]:
 def chdir_option(head: str, argv: list[str]) -> tuple[str, int] | None:
     if head not in CHDIR_OPTS:
         return None
-    letter, long_name = CHDIR_OPTS[head]
+    letter, long_name, shortest_unique = CHDIR_OPTS[head]
     word, following = argv[0], argv[1] if len(argv) > 1 else ""
-    if word == long_name:
-        return following, 2
-    if word.startswith(long_name + "="):
-        return word.removeprefix(long_name + "="), 1
+    name, equals, value = word.partition("=")
+    if len(name) > len("--") and long_name.startswith(name):
+        ambiguous = len(name) < len(shortest_unique)
+        if equals:
+            return (UNKNOWN_PATH if ambiguous else value), 1
+        if not ambiguous:
+            return following, 2
+        return UNKNOWN_PATH, 2 if "/" in following or "$" in following else 1
     flags = short_flags(word)
     for index, flag in enumerate(flags):
         if flag == letter:
@@ -417,12 +432,23 @@ def ssh_remote(args: list[str]) -> str | None:
 def find_roots(args: list[str]) -> list[str]:
     roots: list[str] = []
     i = 0
-    while i < len(args) and (args[i] in FIND_FLAGS or args[i] == "-D" or args[i].startswith("-O")):
-        i += 2 if args[i] == "-D" else 1
+    while i < len(args):
+        if FIND_PATH_FLAG.match(args[i]):
+            roots += args[i + 1 : i + 2]
+            i += 2
+        elif args[i] == "-D":
+            i += 2
+        elif args[i] == "--" or args[i].startswith("-O") or FIND_FLAG_CLUSTER.match(args[i]):
+            i += 1
+        else:
+            break
     while i < len(args) and not args[i].startswith("-") and args[i] not in FIND_EXPRESSION_STARTS:
         roots.append(args[i])
         i += 1
-    return roots or ["."]
+    if roots:
+        return roots
+    at_expression = i >= len(args) or args[i] in FIND_EXPRESSION_STARTS or FIND_PRIMARY.match(args[i])
+    return ["."] if at_expression else [UNKNOWN_PATH]
 
 
 def exec_command(words: list[str]) -> list[str]:
@@ -480,6 +506,29 @@ def check_argv(argv: list[str], dirs: set[str | None]) -> tuple[list[Denial], bo
     return [], uses_db
 
 
+def check_finds_with_literal_operators(text: str, dirs: set[str | None]) -> list[Denial]:
+    marked = LITERAL_OPERATOR.sub(mark_literal, text)
+    if marked == text:
+        return []
+    denials: list[Denial] = []
+    for seg in segments(tokenize(marked)):
+        argv = [word.translate(OPERATORS_BY_MARK) for word in seg]
+        words = command_words(argv)
+        if words and basename(words[0]) == "find":
+            denials += check_argv(argv, set(dirs))[0]
+    return denials
+
+
+def heredoc_dirs(line: str, dirs: set[str | None]) -> set[str | None]:
+    chdirs: list[str] = []
+    try:
+        for seg in segments(tokenize(line)):
+            command_words(seg, chdirs)
+    except ValueError:
+        return dirs | {None}
+    return dirs | {cd_destination(target, base) for target in chdirs for base in dirs}
+
+
 def heads(line: str) -> set[str]:
     try:
         argvs = [command_words(seg) for seg in segments(tokenize(line))]
@@ -510,6 +559,7 @@ def check_command(command: str, dirs: set[str | None]) -> tuple[list[Denial], bo
         found, db = check_argv(argv, dirs)
         denials += found
         uses_db = uses_db or db
+    denials += check_finds_with_literal_operators(text, dirs)
     for inner in substitutions(text):
         found, db = check_command(inner, set(dirs))
         denials += found
@@ -517,7 +567,7 @@ def check_command(command: str, dirs: set[str | None]) -> tuple[list[Denial], bo
     for intro, body in bodies:
         fed_to = heads(intro)
         if fed_to & (SHELLS | {"ssh"}):
-            found, db = check_command(body, {None} if "ssh" in fed_to else set(dirs))
+            found, db = check_command(body, {None} if "ssh" in fed_to else heredoc_dirs(intro, dirs))
             denials += found
             uses_db = uses_db or db
     return denials, uses_db
