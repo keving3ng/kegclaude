@@ -57,4 +57,4 @@ Left for a run that may change code or instruction files:
 
 ## Not covered
 
-Rust has no kit check. Comment text inside `slopkit/tests/fixtures/` stays where a fixture exists to test a rule that reads comments.
+Rust has no kit check. Of the vendored and generated files, the scanner skips only `tools/slopkit/`; others are counted in a repo's baseline. Comment text inside `slopkit/tests/fixtures/` stays where a fixture exists to test a rule that reads comments.

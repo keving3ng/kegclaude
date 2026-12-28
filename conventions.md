@@ -43,7 +43,7 @@ Ids in brackets are checks run by `tools/slopkit/slop.py check`; its output says
 
 ## Comments
 
-- No comments or docstrings in code, tests, shell, YAML or Dockerfiles. A reason or shortcut goes on the ticket; before deleting a comment that justifies a choice, check the code and fix it if wrong. Exempt: shebang lines, generated or vendored files, Markdown (`docs/no-comments-rule.md` in kegclaude) [keg/no-comment, SLOP006]
+- No comments or docstrings in code, tests, shell, YAML or Dockerfiles. A reason or shortcut goes on the ticket; check the code behind a justifying comment before deleting it. Exempt: shebang lines, generated or vendored files, Markdown (`docs/no-comments-rule.md` in kegclaude) [keg/no-comment, SLOP006]
 
 ## Python
 
