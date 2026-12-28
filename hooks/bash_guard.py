@@ -8,6 +8,7 @@ import re
 import shlex
 import sys
 from dataclasses import dataclass
+from itertools import dropwhile
 
 LEGACY_PATTERN = re.compile(r"(rm -rf|git push.*--force|drop table|reset --hard|git clean -f|git branch -[Dd])", re.IGNORECASE)
 DROP_TABLE = re.compile(r"\bdrop\s+table\b", re.IGNORECASE)
@@ -21,6 +22,9 @@ DB_CLIENTS = frozenset({"psql", "sqlite3", "sqlite", "mysql", "mariadb"})
 DEFAULT_BRANCHES = frozenset({"main", "master"})
 WHOLE_TREE = frozenset({".", "./", ":/", ":/.", "*", ":(top)", ":(top)."})
 TMP_ROOTS = ("/tmp", "/private/tmp")
+CD_COMMANDS = frozenset({"cd", "pushd"})
+WORDS_BEFORE_CD = frozenset({"if", "then", "else", "elif", "do", "while", "until", "!", "builtin"})
+MAX_POSSIBLE_DIRS = 16
 
 PREFIX_VALUE_OPTS = {
     "sudo": frozenset({"-u", "-g", "-h", "-C", "-D", "-p", "-r", "-t", "-U", "-T"}),
@@ -170,7 +174,26 @@ def under_tmp(path: str, cwd: str | None) -> bool:
     return any(root and normal.startswith(root + "/") for root in roots)
 
 
-def check_rm(args: list[str], cwd: str | None) -> list[Denial]:
+def cd_destination(target: str, base: str | None) -> str | None:
+    if "$" in target or "`" in target or target.startswith(("~", "-", "+")):
+        return None
+    if target.startswith("/"):
+        return posixpath.normpath(target)
+    return posixpath.normpath(posixpath.join(base, target)) if base else None
+
+
+def add_cd_destinations(argv: list[str], dirs: set[str | None]) -> None:
+    words = strip_prefixes(list(dropwhile(lambda word: word in WORDS_BEFORE_CD, argv)))
+    if not words or words[0] not in CD_COMMANDS:
+        return
+    _, targets = split_options(words[1:], frozenset())
+    if not targets or len(dirs) > MAX_POSSIBLE_DIRS:
+        dirs.add(None)
+        return
+    dirs.update([cd_destination(targets[0], base) for base in dirs])
+
+
+def check_rm(args: list[str], dirs: set[str | None]) -> list[Denial]:
     recursive = force = False
     targets: list[str] = []
     options_done = False
@@ -187,7 +210,7 @@ def check_rm(args: list[str], cwd: str | None) -> list[Denial]:
             targets.append(word)
     if not (recursive and force) or not targets:
         return []
-    outside = [t for t in targets if not under_tmp(t, cwd)]
+    outside = [t for t in targets if not all(under_tmp(t, cwd) for cwd in dirs)]
     if not outside:
         return []
     shown = "the paths from xargs" if outside == ["$XARGS"] else " ".join(t for t in outside if t != "$XARGS")
@@ -353,7 +376,7 @@ def ssh_remote(args: list[str]) -> str | None:
     return " ".join(args[i + 1 :]) if i + 1 < len(args) else None
 
 
-def check_find_exec(args: list[str], cwd: str | None) -> list[Denial]:
+def check_find_exec(args: list[str], dirs: set[str | None]) -> list[Denial]:
     denials: list[Denial] = []
     for i, word in enumerate(args):
         if word in {"-exec", "-execdir", "-ok", "-okdir"}:
@@ -362,11 +385,11 @@ def check_find_exec(args: list[str], cwd: str | None) -> list[Denial]:
                 if part in {";", "+"}:
                     break
                 inner.append(part)
-            denials += check_argv(inner, cwd)[0]
+            denials += check_argv(inner, dirs)[0]
     return denials
 
 
-def check_argv(argv: list[str], cwd: str | None) -> tuple[list[Denial], bool]:
+def check_argv(argv: list[str], dirs: set[str | None]) -> tuple[list[Denial], bool]:
     argv = strip_prefixes(argv)
     if not argv:
         return [], False
@@ -375,19 +398,19 @@ def check_argv(argv: list[str], cwd: str | None) -> tuple[list[Denial], bool]:
     if head == "git":
         return check_git(rest), uses_db
     if head == "rm":
-        return check_rm(rest, cwd), uses_db
+        return check_rm(rest, dirs), uses_db
     if head == "find":
-        return check_find_exec(rest, cwd), uses_db
+        return check_find_exec(rest, dirs), uses_db
     if head == "eval":
-        return check_command(" ".join(rest), cwd)
+        return check_command(" ".join(rest), dirs)
     if head in SHELLS:
         opts, words = split_options(rest, frozenset({"-o", "-O"}))
         if any("c" in short_flags(o) for o in opts) and words:
-            return check_command(words[0], cwd)
+            return check_command(words[0], set(dirs))
         return [], uses_db
     if head == "ssh":
         remote = ssh_remote(rest)
-        return check_command(remote, None) if remote else ([], uses_db)
+        return check_command(remote, {None}) if remote else ([], uses_db)
     return [], uses_db
 
 
@@ -399,7 +422,7 @@ def heads(line: str) -> set[str]:
     return {basename(argv[0]) for argv in argvs if argv}
 
 
-def check_command(command: str, cwd: str | None) -> tuple[list[Denial], bool]:
+def check_command(command: str, dirs: set[str | None]) -> tuple[list[Denial], bool]:
     text, bodies = split_heredocs(command)
     denials: list[Denial] = []
     uses_db = False
@@ -416,24 +439,25 @@ def check_command(command: str, cwd: str | None) -> tuple[list[Denial], bool]:
                 )
             )
         return denials, False
-    for inner in substitutions(text):
-        found, db = check_command(inner, cwd)
+    for argv in segments(tokens):
+        add_cd_destinations(argv, dirs)
+        found, db = check_argv(argv, dirs)
         denials += found
         uses_db = uses_db or db
-    for argv in segments(tokens):
-        found, db = check_argv(argv, cwd)
+    for inner in substitutions(text):
+        found, db = check_command(inner, set(dirs))
         denials += found
         uses_db = uses_db or db
     for intro, body in bodies:
         if heads(intro) & (SHELLS | {"ssh"}):
-            found, db = check_command(body, cwd)
+            found, db = check_command(body, set(dirs))
             denials += found
             uses_db = uses_db or db
     return denials, uses_db
 
 
 def check(command: str, cwd: str | None = None) -> list[Denial]:
-    denials, uses_db = check_command(command, cwd)
+    denials, uses_db = check_command(command, {cwd})
     if uses_db and DROP_TABLE.search(command):
         denials.append(Denial("drop table", "Refused: `DROP TABLE` sent to a database client. If the table really must go, ask Kevin to run it."))
     return denials

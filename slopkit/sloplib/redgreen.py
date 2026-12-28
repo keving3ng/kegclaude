@@ -9,6 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 NODE_MODULES = "node_modules"
+NOT_EXECUTABLE_EXIT = 126
+NOT_FOUND_EXIT = 127
+NOT_STARTED_EXITS = frozenset({NOT_EXECUTABLE_EXIT, NOT_FOUND_EXIT})
 
 
 class RedGreenError(Exception):
@@ -23,8 +26,12 @@ class RedGreen:
     green_output: str
 
     @property
+    def red_started(self) -> bool:
+        return self.red_exit not in NOT_STARTED_EXITS
+
+    @property
     def proven(self) -> bool:
-        return self.red_exit != 0 and self.green_exit == 0
+        return self.red_started and self.red_exit != 0 and self.green_exit == 0
 
 
 def run_captured(command: list[str], cwd: Path) -> tuple[int, str]:
@@ -32,7 +39,7 @@ def run_captured(command: list[str], cwd: Path) -> tuple[int, str]:
         merged_output = {"stdout": subprocess.PIPE, "stderr": subprocess.STDOUT}
         done = subprocess.run(command, cwd=cwd, text=True, check=False, **merged_output)
     except OSError as error:
-        return 127, f"could not start {command[0]}: {error}\n"
+        return NOT_FOUND_EXIT, f"could not start {command[0]}: {error}\n"
     return done.returncode, done.stdout
 
 

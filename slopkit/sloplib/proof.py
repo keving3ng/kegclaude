@@ -96,8 +96,9 @@ def test_lines(context: Context, out_dir: Path) -> tuple[list[str], bool]:
 def _red_green_text(request: ProofRequest, result: RedGreen, sha: str, out_dir: Path) -> str:
     red = _save(out_dir, "red.txt", result.red_output)
     green = _save(out_dir, "green.txt", result.green_output)
+    red_verb = "fails" if result.red_started else "did not start"
     outcome = (
-        f"`{request.red_green_command}` fails at {request.red_green_parent} (exit {result.red_exit}), "
+        f"`{request.red_green_command}` {red_verb} at {request.red_green_parent} (exit {result.red_exit}), "
         f"passes at {sha} (exit {result.green_exit})"
     )
     prefix = "" if result.proven else "NOT PROVEN: "

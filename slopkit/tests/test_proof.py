@@ -6,7 +6,7 @@ import json
 import sys
 import unittest
 
-from fixture_repo import DEFAULT_CONFIG, KIT_DIR, FixtureRepoCase
+from fixture_repo import DEFAULT_CONFIG, KIT_DIR, FixtureRepoCase, write_executable
 
 sys.path.insert(0, str(KIT_DIR))
 
@@ -101,6 +101,17 @@ class RedGreenTest(ProofRepoCase):
         exit_code, printed = self.red_green("HEAD")
         self.assertEqual(exit_code, 1)
         self.assertIn("red/green: NOT PROVEN", printed)
+
+
+class RedCommandNotStartedTest(ProofRepoCase):
+    def test_a_command_that_cannot_start_at_the_parent_is_not_a_proof(self) -> None:
+        self.write(".gitignore", "node_modules/\n__pycache__/\n.venv/\n")
+        self.commit("ignore the virtualenv")
+        write_executable(self.repo / ".venv/bin/run-tests", "#!/bin/sh\nexit 0\n")
+        exit_code, printed = self.proof("--red-green", "HEAD", "--red-green-command", ".venv/bin/run-tests")
+        self.assertIn("could not start", (self.out / "red.txt").read_text(encoding="utf-8"))
+        self.assertNotIn("fails at HEAD (exit 127), passes at", printed)
+        self.assertNotEqual(exit_code, 0, printed)
 
 
 class ValidateTest(FixtureRepoCase):

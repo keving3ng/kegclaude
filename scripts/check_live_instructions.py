@@ -4,7 +4,8 @@
 Starts from ~/.claude/CLAUDE.md and ~/code/CLAUDE.md / AGENTS.md, follows every
 @import and symlink, then checks:
 
-1. every import and symlink resolves, inside kegclaude or ~/.claude;
+1. every import and symlink resolves, inside kegclaude or ~/.claude, or to
+   ~/code/wiki/workspace-router.md;
 2. which origin/main commits touching a loaded file the checkout has not pulled
    (reported only; this script never pulls, merges or checks out anything);
 3. the total size loaded, against a byte budget.
@@ -51,6 +52,10 @@ class Layout:
     @property
     def claude_dir(self) -> Path:
         return self.home / ".claude"
+
+    @property
+    def workspace_router(self) -> Path:
+        return self.code_dir.resolve() / "wiki" / "workspace-router.md"
 
     @property
     def entry_files(self) -> list[Path]:
@@ -110,11 +115,12 @@ def check_file(path: Path, layout: Layout, report: Report) -> Path | None:
         return None
     real = path.resolve()
     allowed_roots = [layout.kegclaude.resolve(), layout.claude_dir.resolve()]
-    if not any(is_inside(real, root) for root in allowed_roots):
+    if real != layout.workspace_router and not any(is_inside(real, root) for root in allowed_roots):
         report.failures.append(
             f"OUTSIDE ALLOWED DIRECTORIES: {path} resolves to {real}. "
             f"Fix: only kegclaude ({layout.kegclaude}) and {layout.claude_dir} may supply "
-            f"always-loaded instructions; move the file into kegclaude and link to it."
+            f"always-loaded instructions, plus the one file {layout.workspace_router}; "
+            f"move the file into kegclaude and link to it."
         )
         return None
     if not real.is_file():

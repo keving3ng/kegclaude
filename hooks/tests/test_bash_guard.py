@@ -151,6 +151,32 @@ class HookProtocolTest(unittest.TestCase):
         result = run_hook({"tool_name": "Bash", "tool_input": {"command": "rm -rf build"}, "cwd": "/tmp/scratch"})
         self.assertEqual((result.returncode, result.stdout), (0, ""))
 
+    def test_relative_rm_after_cd_out_of_tmp_is_denied(self) -> None:
+        for command in ("cd /srv && rm -rf data", "cd ~/code/repo && rm -rf src", "cd /srv; rm -rf data"):
+            with self.subTest(command=command):
+                payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": "/private/tmp/scratch"}
+                result = run_hook(payload)
+                self.assertIn('"permissionDecision": "deny"', result.stdout)
+
+    def test_cd_tracking_reaches_nested_shells_and_unreadable_destinations(self) -> None:
+        cases = {
+            "cd /srv && bash -c 'rm -rf data'": True,
+            'eval "cd /srv" && rm -rf data': True,
+            "cd /srv && echo $(rm -rf data)": True,
+            "if cd /srv; then echo; fi; rm -rf data": True,
+            "cd .. && cd .. && rm -rf data": True,
+            "cd && rm -rf data": True,
+            'cd "$HOME" && rm -rf data': True,
+            "cd sub && rm -rf data": False,
+            "bash -c 'cd /srv' && rm -rf data": False,
+            "".join(f"cd d{number} && " for number in range(60)) + "rm -rf data": True,
+        }
+        for command, denied in cases.items():
+            with self.subTest(command=command):
+                payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": "/private/tmp/scratch"}
+                result = run_hook(payload)
+                self.assertEqual('"permissionDecision": "deny"' in result.stdout, denied)
+
     def test_unreadable_payload_prints_nothing(self) -> None:
         result = subprocess.run([sys.executable, str(HOOK)], input="not json", capture_output=True, text=True, check=False)
         self.assertEqual((result.returncode, result.stdout), (0, ""))

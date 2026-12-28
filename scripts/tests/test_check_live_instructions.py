@@ -79,6 +79,29 @@ class CheckLiveInstructionsTest(unittest.TestCase):
         self.assertIn("RESULT: OK", output)
         self.assertIn("bytes, about", output)
 
+    def test_router_in_the_wiki_repo_passes(self) -> None:
+        wiki = self.fixture.code / "wiki"
+        wiki.mkdir()
+        (wiki / "workspace-router.md").write_text("# Router\n", encoding="utf-8")
+        for name in ("CLAUDE.md", "AGENTS.md"):
+            link = self.fixture.code / name
+            link.unlink()
+            link.symlink_to("wiki/workspace-router.md")
+        code, output = self.fixture.run("--no-fetch")
+        self.assertEqual(code, 0, output)
+        self.assertIn(str(wiki / "workspace-router.md"), output)
+
+    def test_another_file_in_the_wiki_repo_still_fails(self) -> None:
+        wiki = self.fixture.code / "wiki"
+        wiki.mkdir()
+        (wiki / "other.md").write_text("# Other\n", encoding="utf-8")
+        link = self.fixture.code / "CLAUDE.md"
+        link.unlink()
+        link.symlink_to("wiki/other.md")
+        code, output = self.fixture.run("--no-fetch")
+        self.assertEqual(code, 1, output)
+        self.assertIn("OUTSIDE ALLOWED DIRECTORIES", output)
+
     def test_broken_symlink_fails_with_guidance(self) -> None:
         (self.fixture.kegclaude / "tools.md").unlink()
         code, output = self.fixture.run("--no-fetch")
