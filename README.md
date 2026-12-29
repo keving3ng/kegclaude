@@ -85,7 +85,6 @@ environment, then regenerate. `--check` fails when this block is stale.
 | `autoCompactWindow` | `400000` |
 | `effortLevel` | `"high"` |
 | `inputNeededNotifEnabled` | `true` |
-| `model` | `"haiku"` |
 | `outputStyle` | `"Concise"` |
 | `skipAutoPermissionPrompt` | `true` |
 | `skipDangerousModePermissionPrompt` | `true` |
@@ -114,6 +113,7 @@ Command: `bash ~/.claude/statusline.sh`
 | PreToolUse | `Bash` | `python3 /Users/kevingeng/code/kegclaude/hooks/bash_guard.py` |
 | PreToolUse | `Bash` | `jq -r '"[" + (now \| strftime("%H:%M:%S")) + "] " + (.tool_input.command // "")' >> ~/.claude/bash-history.log 2>/dev/null \|\| true` |
 | PreToolUse | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
+| PreToolUse | `Bash\|Monitor\|mcp__terminal__run_in_terminal` | `python3 /Users/kevingeng/.claude/hooks/jonas/jonas_ssh_guard.py` |
 | SessionEnd | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 | SessionStart | any | `"/Users/kevingeng/.config/iterm2/it2" handle-agent-hook` |
 | Stop | any | `afplay -v 0.5 /System/Library/Sounds/Purr.aiff` |
@@ -134,7 +134,9 @@ none configured in settings.json
 |---|---|
 | `deslopify` | Review copy for AI-sounding writing. Use only when the user says "deslopify". |
 | `hello-im-back` | Catch Kevin up after time away - progress, important things, then a list of what you need from Kevin. Use when Kevin says "hello im back", "im back", "good morning" or asks what happened while they were away. |
+| `icm-architect` | Design a process, idea or body of knowledge into an ICM (Interpretable Context Methodology) workspace, where folder structure is the agent architecture, or restructure an existing folder, repo or vault into one. Use f... |
 | `im-going-to-bed` | Set up and run unattended overnight work - ask Kevin for everything needed up front, print a short plan, then work autonomously until morning. Use when Kevin says "im going to bed", "going to sleep", "work overnight"... |
+| `loose-ends` | Go through every unresolved thread in this project, resolve the ones that are done, and bring anything that fell through the cracks to Kevin one at a time. Use when Kevin says "loose ends", "go through the threads", "... |
 <!-- generated:env:end -->
 
 ## Global Context (`~/.claude/CLAUDE.md`)
