@@ -34,7 +34,9 @@ def _copy_repository(root: Path, holder: Path, leave_out: tuple[str, ...]) -> Pa
 
 
 def _remove_guard(copy: Path, removal: Removal) -> str | None:
-    target = copy / removal.file
+    target = (copy / removal.file).resolve()
+    if not target.is_relative_to(copy.resolve()):
+        return f"{removal.file} is a link that leads outside the copy, so the guard was left in place and nothing was run"
     if not target.is_file():
         return f"{removal.file} does not exist, so the guard text cannot be found"
     text = target.read_text(encoding="utf-8")

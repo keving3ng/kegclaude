@@ -70,6 +70,17 @@ class RemovedGuardTest(GuardsCase):
         self.assertIn("slop guards: PASS, 1 guard(s) checked, 0 problem(s)", printed)
         self.assertEqual((self.repo / "unit/pay.py").read_text(encoding="utf-8"), PAY)
 
+    def test_a_guard_file_that_links_out_of_the_copy_is_refused_and_the_real_file_is_untouched(self) -> None:
+        links = {"file": "linked.py", "folder": "linked/pay.py"}
+        (self.repo / "linked.py").symlink_to(self.repo / "unit/pay.py")
+        (self.repo / "linked").symlink_to(self.repo / "unit", target_is_directory=True)
+        for name, file in links.items():
+            with self.subTest(name):
+                exit_code, printed = self.guards(removal_entry(file=file))
+                self.assertEqual(exit_code, 1, printed)
+                self.assertIn("leads outside the copy", printed)
+                self.assertEqual((self.repo / "unit/pay.py").read_text(encoding="utf-8"), PAY)
+
     def test_guard_text_that_is_not_there_exactly_once_is_a_problem(self) -> None:
         cases = {"missing": "    if amount < 1:\n", "twice": "amount"}
         for name, find in cases.items():
