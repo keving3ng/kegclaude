@@ -4,10 +4,11 @@ import argparse
 import sys
 from pathlib import Path
 
-from sloplib import commands, manifest, proof, proofblock
+from sloplib import commands, guards, manifest, proof, proofblock
 from sloplib.baseline import BaselineError
 from sloplib.config import ConfigError
 from sloplib.gitread import BaseError
+from sloplib.guardregister import GuardRegisterError
 from sloplib.redgreen import RedGreenError
 from sloplib.runner import Context, load_context
 from sloplib.toolrun import ToolError
@@ -18,7 +19,7 @@ KIT_SOURCE_MARKERS = ("sync.py", "templates")
 EXIT_OK = 0
 EXIT_PROBLEMS = 1
 EXIT_CANNOT_RUN = 2
-CANNOT_RUN_ERRORS = (ConfigError, ToolError, BaselineError, BaseError, RedGreenError)
+CANNOT_RUN_ERRORS = (ConfigError, ToolError, BaselineError, BaseError, RedGreenError, GuardRegisterError)
 
 
 def is_kit_source(kit_dir: Path) -> bool:
@@ -66,6 +67,10 @@ def run_report(args: argparse.Namespace) -> int:
 
 def run_fix(_args: argparse.Namespace) -> int:
     return commands.run_fix(repo_context())
+
+
+def run_guards(args: argparse.Namespace) -> int:
+    return guards.run_guards(Path.cwd().resolve(), args.only)
 
 
 def run_proof(args: argparse.Namespace) -> int:
@@ -135,6 +140,13 @@ def build_parser() -> argparse.ArgumentParser:
     fix = subparsers.add_parser("fix", help="run eslint and ruff autofix, tighten the baseline, then check")
     fix.set_defaults(handler=run_fix)
     add_proof_parser(subparsers)
+    guard_parser = subparsers.add_parser(
+        "guards", help="remove each guard in guards.json in a copy; its named test must fail"
+    )
+    guard_parser.add_argument(
+        "--only", action="append", default=[], metavar="ID", help="check only this guard (repeatable)"
+    )
+    guard_parser.set_defaults(handler=run_guards)
     return parser
 
 

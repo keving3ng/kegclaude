@@ -15,6 +15,7 @@ Run these from the repo root. Python 3.11 or newer, standard library only.
 | `python3 tools/slopkit/slop.py report --by-rule` | Totals per rule, for cleanup tickets. |
 | `python3 tools/slopkit/slop.py self-check` | Verifies the copy against `tools/slopkit/MANIFEST.json`. |
 | `python3 tools/slopkit/slop.py proof --ticket ID ...` | Runs check and the repo's tests and prints the `## Proof` block for a ticket. |
+| `python3 tools/slopkit/slop.py guards` | For each guard in `guards.json`: removes it in a copy of the repo and fails unless its named test fails. See "Guard register". |
 
 There are no inline suppressions. `eslint-disable`, `noqa` and `type: ignore` comments are ignored by the run and reported as findings.
 
@@ -76,6 +77,47 @@ Work on a branch of the repo. Steps 1 to 6 were followed as written on copies of
 - A new finding fails `check`. Fix the code as the `DO INSTEAD` line says. Do not raise the baseline: `check --base` fails when a count goes up.
 - After fixing old findings, run `baseline --tighten` and commit the lower counts. `check` also fails when findings are below the baseline, so the baseline cannot go stale.
 - A change to the kit copy, to the lint config or to the rule settings in `slop.config.json` fails `check --base` on purpose. Kevin merges those by hand.
+
+## Guard register
+
+A safety check can be deleted, or its test skipped, and every test still passes. `guards.json` at the repo root lists the checks that must not go quiet, and `slop.py guards` proves each one is still tested.
+
+```json
+{
+  "leave_out": ["dist"],
+  "guards": [
+    {
+      "id": "refuse-negative-payment",
+      "file": "src/pay.py",
+      "find": "    if amount < 0:\n        raise ValueError('negative amount')\n",
+      "replace": "",
+      "command": "python3 -m unittest discover -v -s tests",
+      "test": "test_pay.PayTest.test_refuses_a_negative_amount"
+    },
+    {
+      "id": "login-contract",
+      "command": "python3 -m unittest discover -v -s tests",
+      "test": "test_login.LoginTest.test_refuses_a_wrong_password"
+    }
+  ]
+}
+```
+
+For each entry the command copies the repo to a temporary folder (without `.git` and the `leave_out` paths), replaces `find` with `replace` in `file` there, and runs `command` in the copy. The working copy is never edited. It reports a problem when:
+
+- `find` is not in `file` exactly once;
+- `command` passes with the guard removed;
+- `command` fails, but `test` is not among the failures;
+- `test` was skipped, or expected to fail;
+- `command` could not start or did not finish within `timeout_seconds` (default 1800).
+
+An entry without `file`, `find` and `replace` only checks that `test` ran and was not skipped. `"replace": ""` deletes the text.
+
+- `command` is split into words and run without a shell, so no pipes or `&&`. It must print one line per test: `unittest -v`, `pytest -v`, `node --test`, or the verbose reporter of vitest or jest.
+- `test` must match a whole name in that output. Use the full id (`module.Class.test_name`, `file.py::test_name`) when two tests share a name.
+- The entry's test should assert the reason for the refusal, not only a status code, or it can fail for another cause and still count.
+- `--only ID` checks one guard. Exit code 0 is no problems, 1 is a problem, 2 is a register that cannot be read.
+- Each guard costs one copy of the repo and one run of its command. Nothing runs this on a schedule.
 
 ## Upgrade the kit
 
