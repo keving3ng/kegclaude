@@ -132,6 +132,7 @@ none configured in settings.json
 
 | Skill | Description |
 |---|---|
+| `clean-up` | Clear out what finished work leaves behind in this project - merged branches, old worktrees, leftover processes, temporary files, stale pull requests - without losing unfinished work. Use when Kevin says "clean up", "... |
 | `deslopify` | Review copy for AI-sounding writing. Use only when the user says "deslopify". |
 | `hello-im-back` | Catch Kevin up after time away - progress, important things, then a list of what you need from Kevin. Use when Kevin says "hello im back", "im back", "good morning" or asks what happened while they were away. |
 | `icm-architect` | Design a process, idea or body of knowledge into an ICM (Interpretable Context Methodology) workspace, where folder structure is the agent architecture, or restructure an existing folder, repo or vault into one. Use f... |
