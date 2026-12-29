@@ -33,9 +33,18 @@ Fetch, then list everything before removing anything. For each item, find out wh
 - **Processes**: stop only those you can show this project's own agents started and no longer need, such as a test server from a finished thread. Stop them by process ID, never by port or by name, because something else may share either. Leave live services, scheduled jobs and anything Kevin started. Abandoned test helpers and runaway loops are leftovers. Jobs queued for their turn and git's file watchers look idle but are not. If unsure, ask the thread that owns it.
 - **Temporary files**: scratch folders, test output and build leftovers that this project's agents made and that can be made again. Not caches that running work depends on.
 - **Temporary clones**: copies an agent cloned into a scratch folder are often the biggest pile. Removable when nothing in them is uncommitted, untracked, stashed or unpushed.
-- **Installed packages**: a worktree with unfinished work that has been idle for a few days loses `node_modules` and `.venv`, never its code. Nothing may be using it.
+- **Installed packages**: a worktree with unfinished work that has been idle for a few days loses `node_modules` and `.venv`, never its code. Nothing may be using it, and no other project may borrow from it (see below).
 - **Docker**: stopped containers, unused images and build cache that this project's agents made. Never volumes or other stored data.
 - **Pull requests, tickets and claims**: close or release your own where the work landed another way. List anyone else's.
+
+### Check that nothing borrows from it
+
+Another project can run on packages or files that live in this worktree, even when the worktree is merged, clean and idle. Before removing a worktree, a temporary clone, or its installed packages, search the other projects for its folder name. Search for all the candidates at once. On Kevin's Mac, where projects live side by side in `~/code`, run both:
+
+- Scripts and settings that name it: `rg -l --hidden --no-ignore -g '*.{sh,zsh,py,js,mjs,cjs,ts,tsx,json,toml,yml,yaml,plist,cfg,ini,env}' -g 'Makefile' -g '.env*' -g '!node_modules' -g '!.venv' -g '!venv' -g '!.git' --max-filesize 1M -F -e '<folder 1>' -e '<folder 2>' ~/code`
+- Links that point into it: `fd -H -I -t l -E .git --max-depth 5 . ~/code -x sh -c 'echo "$1 -> $(readlink "$1")"' _ {} | grep -F -e '<folder 1>' -e '<folder 2>'`
+
+Ignore matches inside the folder itself and in records that only mention it. If a script, setting or link elsewhere depends on it, keep the folder and its packages, and report who borrows them. If a search fails or does not finish, keep it too.
 
 ## Remove
 

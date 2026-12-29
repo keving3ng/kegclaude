@@ -79,12 +79,12 @@ environment, then regenerate. `--check` fails when this block is stale.
 
 | Setting | Value |
 |---|---|
-| `advisorModel` | `"opus"` |
 | `agentPushNotifEnabled` | `true` |
 | `alwaysThinkingEnabled` | `true` |
 | `autoCompactWindow` | `400000` |
 | `effortLevel` | `"high"` |
 | `inputNeededNotifEnabled` | `true` |
+| `model` | `"opus"` |
 | `outputStyle` | `"Concise"` |
 | `skipAutoPermissionPrompt` | `true` |
 | `skipDangerousModePermissionPrompt` | `true` |
