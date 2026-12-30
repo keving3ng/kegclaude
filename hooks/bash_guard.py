@@ -25,6 +25,7 @@ TMP_ROOTS = ("/tmp", "/private/tmp")
 CD_COMMANDS = frozenset({"cd", "pushd"})
 SHELL_KEYWORDS = frozenset({"if", "then", "else", "elif", "do", "while", "until", "!", "builtin"})
 MAX_POSSIBLE_DIRS = 16
+MIN_ABBREVIATION = len("--de")
 CHDIR_OPTS = {"env": ("C", "--chdir", "--c"), "sudo": ("D", "--chdir", "--chd")}
 UNKNOWN_PATH = "$UNKNOWN"
 LITERAL_OPERATORS = {";": "\x01", "(": "\x02", ")": "\x03"}
@@ -276,13 +277,40 @@ def check_rm(args: list[str], dirs: set[str | None]) -> list[Denial]:
     ]
 
 
+def long_option(word: str, full: str) -> bool:
+    return len(word) >= MIN_ABBREVIATION and full.startswith(word)
+
+
+def branch_name(refspec: str) -> str:
+    return refspec.lstrip("+").split(":")[-1].removeprefix("refs/").removeprefix("heads/")
+
+
 def push_destinations(words: list[str]) -> list[str]:
-    refspecs = words[1:]
-    return [spec.lstrip("+").split(":")[-1].removeprefix("refs/heads/") for spec in refspecs]
+    return [branch_name(spec) for spec in words[1:]]
+
+
+def check_push_removal(words: list[str], delete: bool, mirror: bool) -> list[Denial]:
+    if mirror:
+        return [
+            Denial(
+                "push --mirror",
+                "Refused: `git push --mirror` overwrites the remote and deletes every branch you do not have. "
+                f"Push named branches with `git push origin BRANCH`; {ASK}.",
+            )
+        ]
+    removed = words if delete else [word for word in words if word.startswith(":")]
+    if not any(branch_name(spec) in DEFAULT_BRANCHES for spec in removed):
+        return []
+    return [
+        Denial(
+            "delete default branch",
+            f"Refused: deleting main or master on the remote. Delete only your own merged branch; {ASK}.",
+        )
+    ]
 
 
 def check_push(args: list[str]) -> list[Denial]:
-    lease = force = False
+    lease = force = delete = mirror = False
     words: list[str] = []
     skip_next = False
     for word in args:
@@ -294,6 +322,10 @@ def check_push(args: list[str]) -> list[Denial]:
             force = True
         elif word in PUSH_VALUE_OPTS:
             skip_next = True
+        elif "d" in short_flags(word) or long_option(word, "--delete"):
+            delete = True
+        elif long_option(word, "--mirror"):
+            mirror = True
         elif not word.startswith("-"):
             words.append(word)
     force = force or any(word.startswith("+") for word in words[1:])
@@ -305,8 +337,9 @@ def check_push(args: list[str]) -> list[Denial]:
                 "`git push --force-with-lease origin BRANCH`; never rewrite main or master, ask Kevin.",
             )
         ]
-    if not lease:
-        return []
+    removal = check_push_removal(words, delete, mirror)
+    if removal or not lease:
+        return removal
     destinations = push_destinations(words)
     if destinations and not any(d in DEFAULT_BRANCHES or d in {"HEAD", ""} for d in destinations):
         return []
@@ -323,6 +356,46 @@ def whole_tree(paths: list[str]) -> bool:
     return any(path.rstrip("/") in {"", "."} or path in WHOLE_TREE for path in paths)
 
 
+def forces_switch(args: list[str], new_branch_flags: str) -> bool:
+    options = args[: args.index("--")] if "--" in args else args
+    named_paths = "--" in args and bool(args[args.index("--") + 1 :])
+    clusters = [re.split(f"[{new_branch_flags}]", short_flags(word))[0] for word in options]
+    forced = any("f" in cluster for cluster in clusters) or any(long_option(word, "--force") for word in options)
+    return forced and not named_paths
+
+
+def forced_switch_denial(what: str) -> Denial:
+    return Denial(
+        "forced branch switch",
+        f"Refused: `{what}` throws away uncommitted changes, other sessions' too. "
+        f"Switch without forcing, or commit a WIP first; {ASK}.",
+    )
+
+
+def check_switch(args: list[str]) -> list[Denial]:
+    if forces_switch(args, "cC") or any(long_option(word, "--discard-changes") for word in args):
+        return [forced_switch_denial("git switch --force")]
+    return []
+
+
+def check_update_ref(args: list[str]) -> list[Denial]:
+    delete = any("d" in short_flags(word) for word in args)
+    if not delete or not any(word.startswith("refs/heads/") and branch_name(word) in DEFAULT_BRANCHES for word in args):
+        return []
+    return [
+        Denial(
+            "delete default branch",
+            f"Refused: `git update-ref -d` on main or master deletes the branch and skips the merged check; {ASK}.",
+        )
+    ]
+
+
+def check_gh(args: list[str]) -> list[Denial]:
+    if [word for word in args if not word.startswith("-")][:2] != ["repo", "delete"]:
+        return []
+    return [Denial("gh repo delete", f"Refused: `gh repo delete` removes the repository and its history for good; {ASK}.")]
+
+
 def check_checkout(args: list[str]) -> list[Denial]:
     if "--" in args:
         paths = args[args.index("--") + 1 :]
@@ -330,6 +403,8 @@ def check_checkout(args: list[str]) -> list[Denial]:
         paths = [word for word in args if not word.startswith("-") or word in WHOLE_TREE]
     if whole_tree(paths):
         return [discard_denial("git checkout")]
+    if forces_switch(args, "bB"):
+        return [forced_switch_denial("git checkout -f")]
     return []
 
 
@@ -410,6 +485,10 @@ def check_git(args: list[str]) -> list[Denial]:
         return check_checkout(rest)
     if sub == "restore":
         return check_restore(rest)
+    if sub == "switch":
+        return check_switch(rest)
+    if sub == "update-ref":
+        return check_update_ref(rest)
     if sub == "worktree" and rest[:1] == ["remove"] and any(w == "--force" or "f" in short_flags(w) for w in rest[1:]):
         return [
             Denial(
@@ -460,6 +539,33 @@ def exec_command(words: list[str]) -> list[str]:
     return inner
 
 
+def has_delete_action(args: list[str]) -> bool:
+    in_exec = False
+    for word in args:
+        if word in EXEC_ACTIONS:
+            in_exec = True
+        elif word in {";", "+"}:
+            in_exec = False
+        elif word == "-delete" and not in_exec:
+            return True
+    return False
+
+
+def check_find_delete(args: list[str], dirs: set[str | None]) -> list[Denial]:
+    if not has_delete_action(args):
+        return []
+    outside = [root for root in find_roots(args) if not all(under_tmp(root, cwd) for cwd in dirs)]
+    if not outside:
+        return []
+    return [
+        Denial(
+            "find -delete",
+            f"Refused: `find -delete` on {' '.join(outside)}, which is outside /tmp. List the matches with `find` first, "
+            f"then delete named files with `rm FILE`; {ASK}.",
+        )
+    ]
+
+
 def check_find_exec(args: list[str], dirs: set[str | None]) -> list[Denial]:
     denials: list[Denial] = []
     roots = find_roots(args)
@@ -492,7 +598,9 @@ def check_argv(argv: list[str], dirs: set[str | None]) -> tuple[list[Denial], bo
     if head == "rm":
         return check_rm(rest, dirs), uses_db
     if head == "find":
-        return check_find_exec(rest, dirs), uses_db
+        return check_find_delete(rest, dirs) + check_find_exec(rest, dirs), uses_db
+    if head == "gh":
+        return check_gh(rest), uses_db
     if head == "eval":
         return check_command(" ".join(rest), dirs)
     if head in SHELLS:
