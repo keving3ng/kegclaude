@@ -240,6 +240,11 @@ CASES = [
     ("git -C /some/repo push --force origin main", "push --force"),
     ("env X=1 git push --force origin main", "push --force"),
     ('bash -c "git push --force origin main"', "push --force"),
+    ('git reset --hard && echo $(echo ")")', "reset --hard"),
+    ('rm -rf ~/code; n=$(grep -c ")" f)', "rm -rf"),
+    ('n=$(grep -c ")" f)\ngit push --force origin main', "push --force"),
+    ('n=$(grep -c ")" notes.txt); echo $n', None),
+    ('find . -delete; n=$(grep -c ")" f)', "find -delete"),
 ]
 
 LEGACY_ALTERNATIVES = ["rm -rf", "git push.*--force", "drop table", "reset --hard", "git clean -f", "git branch -D"]

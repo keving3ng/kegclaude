@@ -733,12 +733,20 @@ def hide_substitutions(text: str) -> str:
     return text
 
 
+def rewritten_tokens(text: str) -> list[str]:
+    for candidate in (hide_substitutions(text), text):
+        marked = LITERAL_OPERATOR.sub(mark_literal, candidate)
+        try:
+            tokens = tokenize(marked)
+        except ValueError:
+            continue
+        return [] if marked == text else tokens
+    return tokenize(text)
+
+
 def check_rewritten_finds(text: str, dirs: set[str | None]) -> list[Denial]:
-    marked = LITERAL_OPERATOR.sub(mark_literal, hide_substitutions(text))
-    if marked == text:
-        return []
     denials: list[Denial] = []
-    for seg in segments(tokenize(marked)):
+    for seg in segments(rewritten_tokens(text)):
         argv = [word.translate(OPERATORS_BY_MARK) for word in seg]
         words = command_words(argv)
         if words and basename(words[0]) == "find":
