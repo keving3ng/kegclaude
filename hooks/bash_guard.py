@@ -25,7 +25,7 @@ TMP_ROOTS = ("/tmp", "/private/tmp")
 CD_COMMANDS = frozenset({"cd", "pushd"})
 SHELL_KEYWORDS = frozenset({"if", "then", "else", "elif", "do", "while", "until", "!", "builtin"})
 MAX_POSSIBLE_DIRS = 16
-MIN_ABBREVIATION = len("--de")
+GH_METHOD_FLAG = re.compile(r"^(?:--method(?:=|$)|-i*X=?)(.*)$")
 CHDIR_OPTS = {"env": ("C", "--chdir", "--c"), "sudo": ("D", "--chdir", "--chd")}
 UNKNOWN_PATH = "$UNKNOWN"
 LITERAL_OPERATORS = {";": "\x01", "(": "\x02", ")": "\x03"}
@@ -277,8 +277,8 @@ def check_rm(args: list[str], dirs: set[str | None]) -> list[Denial]:
     ]
 
 
-def long_option(word: str, full: str) -> bool:
-    return len(word) >= MIN_ABBREVIATION and full.startswith(word)
+def long_option(word: str, shortest: str, full: str) -> bool:
+    return word.startswith(shortest) and full.startswith(word)
 
 
 def branch_name(refspec: str) -> str:
@@ -289,13 +289,25 @@ def push_destinations(words: list[str]) -> list[str]:
     return [branch_name(spec) for spec in words[1:]]
 
 
-def check_push_removal(words: list[str], delete: bool, mirror: bool) -> list[Denial]:
+def prunes_unnamed(refspecs: list[str]) -> bool:
+    return not refspecs or any("*" in spec or spec.lstrip("+") == ":" for spec in refspecs)
+
+
+def check_push_removal(words: list[str], delete: bool, mirror: bool, prune: bool) -> list[Denial]:
     if mirror:
         return [
             Denial(
                 "push --mirror",
                 "Refused: `git push --mirror` overwrites the remote and deletes every branch you do not have. "
                 f"Push named branches with `git push origin BRANCH`; {ASK}.",
+            )
+        ]
+    if prune and prunes_unnamed(words[1:]):
+        return [
+            Denial(
+                "push --prune",
+                "Refused: `git push --prune` without named branches deletes every remote branch you do not have. "
+                f"Delete one merged branch with `git push origin --delete BRANCH`; {ASK}.",
             )
         ]
     removed = words if delete else [word for word in words if word.startswith(":")]
@@ -310,22 +322,26 @@ def check_push_removal(words: list[str], delete: bool, mirror: bool) -> list[Den
 
 
 def check_push(args: list[str]) -> list[Denial]:
-    lease = force = delete = mirror = False
+    lease = force = delete = mirror = prune = False
     words: list[str] = []
     skip_next = False
     for word in args:
         if skip_next:
             skip_next = False
-        elif word.startswith("--force-with-lease") or word == "--force-if-includes":
+        elif long_option(word.partition("=")[0], "--force-w", "--force-with-lease") or long_option(
+            word, "--force-i", "--force-if-includes"
+        ):
             lease = True
         elif word == "--force" or "f" in short_flags(word):
             force = True
         elif word in PUSH_VALUE_OPTS:
             skip_next = True
-        elif "d" in short_flags(word) or long_option(word, "--delete"):
+        elif "d" in short_flags(word) or long_option(word, "--de", "--delete"):
             delete = True
-        elif long_option(word, "--mirror"):
+        elif long_option(word, "--m", "--mirror"):
             mirror = True
+        elif long_option(word, "--pru", "--prune"):
+            prune = True
         elif not word.startswith("-"):
             words.append(word)
     force = force or any(word.startswith("+") for word in words[1:])
@@ -337,7 +353,7 @@ def check_push(args: list[str]) -> list[Denial]:
                 "`git push --force-with-lease origin BRANCH`; never rewrite main or master, ask Kevin.",
             )
         ]
-    removal = check_push_removal(words, delete, mirror)
+    removal = check_push_removal(words, delete, mirror, prune)
     if removal or not lease:
         return removal
     destinations = push_destinations(words)
@@ -360,7 +376,7 @@ def forces_switch(args: list[str], new_branch_flags: str) -> bool:
     options = args[: args.index("--")] if "--" in args else args
     named_paths = "--" in args and bool(args[args.index("--") + 1 :])
     clusters = [re.split(f"[{new_branch_flags}]", short_flags(word))[0] for word in options]
-    forced = any("f" in cluster for cluster in clusters) or any(long_option(word, "--force") for word in options)
+    forced = any("f" in cluster for cluster in clusters) or any(long_option(word, "--f", "--force") for word in options)
     return forced and not named_paths
 
 
@@ -373,24 +389,44 @@ def forced_switch_denial(what: str) -> Denial:
 
 
 def check_switch(args: list[str]) -> list[Denial]:
-    if forces_switch(args, "cC") or any(long_option(word, "--discard-changes") for word in args):
+    if forces_switch(args, "cC") or any(long_option(word, "--di", "--discard-changes") for word in args):
         return [forced_switch_denial("git switch --force")]
     return []
 
 
 def check_update_ref(args: list[str]) -> list[Denial]:
+    if any(long_option(word, "--s", "--stdin") for word in args):
+        return [
+            Denial(
+                "update-ref --stdin",
+                "Refused: `git update-ref --stdin` can delete or move any branch from text the guard cannot read. "
+                f"Change one ref with `git update-ref REF NEW OLD`; {ASK}.",
+            )
+        ]
     delete = any("d" in short_flags(word) for word in args)
-    if not delete or not any(word.startswith("refs/heads/") and branch_name(word) in DEFAULT_BRANCHES for word in args):
+    default_ref = any(word.startswith("refs/heads/") and branch_name(word) in DEFAULT_BRANCHES for word in args)
+    if not delete or not (default_ref or {"HEAD", "@"} & set(args)):
         return []
     return [
         Denial(
             "delete default branch",
-            f"Refused: `git update-ref -d` on main or master deletes the branch and skips the merged check; {ASK}.",
+            f"Refused: `git update-ref -d` on main, master or HEAD deletes the branch and skips the merged check; {ASK}.",
         )
     ]
 
 
+def gh_method(args: list[str]) -> set[str]:
+    methods: set[str] = set()
+    for word, following in zip(args, [*args[1:], ""]):
+        match = GH_METHOD_FLAG.match(word)
+        if match:
+            methods.add((match.group(1) or following).upper())
+    return methods
+
+
 def check_gh(args: list[str]) -> list[Denial]:
+    if "api" in args and "DELETE" in gh_method(args):
+        return [Denial("gh api delete", f"Refused: `gh api` with the DELETE method removes things on GitHub for good; {ASK}.")]
     if [word for word in args if not word.startswith("-")][:2] != ["repo", "delete"]:
         return []
     return [Denial("gh repo delete", f"Refused: `gh repo delete` removes the repository and its history for good; {ASK}.")]
