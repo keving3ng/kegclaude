@@ -190,6 +190,18 @@ CASES = [
     ("git push --prune origin :", "push --prune"),
     ("git push --prune --all origin", "push --prune"),
     ("git -C /some/repo push --prune origin", "push --prune"),
+    ("git reset --har", "reset --hard"),
+    ("git reset --h origin/main", "reset --hard"),
+    ("git clean --forc", "clean -f"),
+    ("git clean --f -d", "clean -f"),
+    ("git branch --del --forc feature-x", "git branch -D"),
+    ("git branch --d --forc feature-x", "git branch -D"),
+    ("git worktree remove --forc ../old", "worktree remove --force"),
+    ("git worktree remove --f ../old", "worktree remove --force"),
+    ("git branch --del feature-x", None),
+    ("git branch --format='%(refname)'", None),
+    ("git reset --keep HEAD~1", None),
+    ("git clean --dry-run", None),
 ]
 
 LEGACY_ALTERNATIVES = ["rm -rf", "git push.*--force", "drop table", "reset --hard", "git clean -f", "git branch -D"]

@@ -484,8 +484,8 @@ def check_stash(args: list[str]) -> list[Denial]:
 
 def check_branch(args: list[str]) -> list[Denial]:
     flags = "".join(short_flags(word) for word in args)
-    delete = "d" in flags or "D" in flags or "--delete" in args
-    forced = "D" in flags or (delete and ("f" in flags or "--force" in args))
+    delete = "d" in flags or "D" in flags or any(long_option(word, "--d", "--delete") for word in args)
+    forced = "D" in flags or (delete and ("f" in flags or any(long_option(word, "--forc", "--force") for word in args)))
     if forced:
         return [Denial("git branch -D", "Refused: `git branch -D`. Use `git branch -d` (merged only); if it refuses, ask Kevin.")]
     return []
@@ -498,7 +498,7 @@ def check_git(args: list[str]) -> list[Denial]:
     sub, rest = words[0], words[1:]
     if sub == "push":
         return check_push(rest)
-    if sub == "reset" and "--hard" in rest:
+    if sub == "reset" and any(long_option(word, "--h", "--hard") for word in rest):
         return [
             Denial(
                 "reset --hard",
@@ -506,7 +506,7 @@ def check_git(args: list[str]) -> list[Denial]:
                 f"`git reset --keep REF`, which refuses to drop changes; {ASK}.",
             )
         ]
-    if sub == "clean" and any(word == "--force" or "f" in short_flags(word) for word in rest):
+    if sub == "clean" and any(long_option(word, "--f", "--force") or "f" in short_flags(word) for word in rest):
         return [
             Denial(
                 "clean -f",
@@ -525,7 +525,7 @@ def check_git(args: list[str]) -> list[Denial]:
         return check_switch(rest)
     if sub == "update-ref":
         return check_update_ref(rest)
-    if sub == "worktree" and rest[:1] == ["remove"] and any(w == "--force" or "f" in short_flags(w) for w in rest[1:]):
+    if sub == "worktree" and rest[:1] == ["remove"] and any(long_option(w, "--f", "--force") or "f" in short_flags(w) for w in rest[1:]):
         return [
             Denial(
                 "worktree remove --force",
