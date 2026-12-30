@@ -339,31 +339,35 @@ def check_push_removal(words: list[str], delete: bool, mirror: bool, prune: bool
     ]
 
 
-def check_push(args: list[str]) -> list[Denial]:
-    lease = force = delete = mirror = prune = False
+def split_push_args(args: list[str]) -> tuple[list[str], list[str]]:
+    options: list[str] = []
     words: list[str] = []
     skip_next = False
     for word in args:
         if skip_next:
             skip_next = False
-        elif long_option(word.partition("=")[0], "--force-w", "--force-with-lease") or long_option(
-            word, "--force-i", "--force-if-includes"
-        ):
-            lease = True
-        elif word == "--force" or "f" in short_flags(word):
-            force = True
         elif takes_push_value(word):
             skip_next = True
-        elif "d" in short_flags(word) or long_option(word, "--de", "--delete"):
-            delete = True
-        elif long_option(word, "--m", "--mirror"):
-            mirror = True
-        elif long_option(word, "--pru", "--prune"):
-            prune = True
-        elif not word.startswith("-"):
+        elif word.startswith("-"):
+            options.append(word)
+        else:
             words.append(word)
-    force = force or any(word.startswith("+") for word in words[1:])
-    if force:
+    return options, words
+
+
+def is_lease_option(word: str) -> bool:
+    name = word.partition("=")[0]
+    return long_option(name, "--force-w", "--force-with-lease") or long_option(word, "--force-i", "--force-if-includes")
+
+
+def check_push(args: list[str]) -> list[Denial]:
+    options, words = split_push_args(args)
+    lease = any(is_lease_option(word) for word in options)
+    force = any(word == "--force" or "f" in short_flags(word) for word in options)
+    delete = any("d" in short_flags(word) or long_option(word, "--de", "--delete") for word in options)
+    mirror = any(long_option(word, "--m", "--mirror") for word in options)
+    prune = any(long_option(word, "--pru", "--prune") for word in options)
+    if force or any(word.startswith("+") for word in words[1:]):
         return [
             Denial(
                 "push --force",
@@ -371,7 +375,7 @@ def check_push(args: list[str]) -> list[Denial]:
                 "`git push --force-with-lease origin BRANCH`; never rewrite main or master, ask Kevin.",
             )
         ]
-    if prune and pushes_every_branch(args):
+    if prune and pushes_every_branch(options):
         words = words[:1]
     removal = check_push_removal(words, delete, mirror, prune)
     if removal or not lease:
@@ -435,27 +439,30 @@ def check_update_ref(args: list[str]) -> list[Denial]:
     return [
         Denial(
             "delete default branch",
-            f"Refused: `git update-ref` with `-d` or an all-zero value on main, master or HEAD deletes the branch and skips the merged check; {ASK}.",
+            "Refused: `git update-ref` with `-d` or an all-zero value on main, master or HEAD deletes the branch "
+            f"and skips the merged check; {ASK}.",
         )
     ]
 
 
 def gh_method(args: list[str]) -> set[str]:
     methods: set[str] = set()
-    for word, following in zip(args, [*args[1:], ""]):
+    for word, following in zip(args, [*args[1:], ""], strict=False):
         match = GH_METHOD_FLAG.match(word)
         if match:
             methods.add((match.group(1) or following).upper())
     return methods
 
 
+def deletes_by_mutation(query: str) -> bool:
+    return bool(GRAPHQL_MUTATION.search(query) and GRAPHQL_DELETE.search(query))
+
+
 def unsafe_graphql(args: list[str]) -> bool:
     if any(word.partition("=")[0] == "--input" for word in args):
         return True
     queries = [match.group(1) for match in map(GRAPHQL_QUERY_FIELD.match, args) if match]
-    return any(
-        query.startswith("@") or bool(GRAPHQL_MUTATION.search(query) and GRAPHQL_DELETE.search(query)) for query in queries
-    )
+    return any(query.startswith("@") or deletes_by_mutation(query) for query in queries)
 
 
 def check_gh(args: list[str]) -> list[Denial]:
@@ -463,15 +470,18 @@ def check_gh(args: list[str]) -> list[Denial]:
         return [
             Denial(
                 "gh api graphql delete",
-                "Refused: `gh api graphql` with a delete mutation, or a query from a file or stdin the guard cannot read. "
+                "Refused: `gh api graphql` with a delete mutation, or a query from a file or stdin "
+                "the guard cannot read. "
                 f"Write a read or non-delete query inline with `-f query=...`; {ASK}.",
             )
         ]
     if "api" in args and "DELETE" in gh_method(args):
-        return [Denial("gh api delete", f"Refused: `gh api` with the DELETE method removes things on GitHub for good; {ASK}.")]
+        reason = f"Refused: `gh api` with the DELETE method removes things on GitHub for good; {ASK}."
+        return [Denial("gh api delete", reason)]
     if [word for word in args if not word.startswith("-")][:2] != ["repo", "delete"]:
         return []
-    return [Denial("gh repo delete", f"Refused: `gh repo delete` removes the repository and its history for good; {ASK}.")]
+    reason = f"Refused: `gh repo delete` removes the repository and its history for good; {ASK}."
+    return [Denial("gh repo delete", reason)]
 
 
 def check_checkout(args: list[str]) -> list[Denial]:
@@ -530,51 +540,78 @@ def check_branch(args: list[str]) -> list[Denial]:
     forced = "D" in flags or (delete and ("f" in flags or any(long_option(word, "--forc", "--force") for word in args)))
     if forced:
         return [Denial("git branch -D", "Refused: `git branch -D`. Use `git branch -d` (merged only); if it refuses, ask Kevin.")]
+    if delete and any(word in DEFAULT_BRANCHES for word in args):
+        return [
+            Denial(
+                "delete default branch",
+                f"Refused: deleting main or master. Delete only your own merged branch; {ASK}.",
+            )
+        ]
     return []
+
+
+def has_force(args: list[str]) -> bool:
+    return any(long_option(word, "--f", "--force") or "f" in short_flags(word) for word in args)
+
+
+def check_reset(args: list[str]) -> list[Denial]:
+    if not any(long_option(word, "--h", "--hard") for word in args):
+        return []
+    return [
+        Denial(
+            "reset --hard",
+            "Refused: `git reset --hard` discards uncommitted work. Commit a WIP first, or move the branch with "
+            f"`git reset --keep REF`, which refuses to drop changes; {ASK}.",
+        )
+    ]
+
+
+def check_clean(args: list[str]) -> list[Denial]:
+    if not has_force(args):
+        return []
+    return [
+        Denial(
+            "clean -f",
+            "Refused: `git clean -f` deletes untracked files for good. Run `git clean -n` to list them "
+            f"and remove named files; {ASK}.",
+        )
+    ]
+
+
+def check_worktree(args: list[str]) -> list[Denial]:
+    if args[:1] != ["remove"] or not has_force(args[1:]):
+        return []
+    return [
+        Denial(
+            "worktree remove --force",
+            "Refused: `git worktree remove --force` deletes uncommitted work. Use `git worktree remove PATH`; "
+            "if it refuses, ask Kevin.",
+        )
+    ]
+
+
+GIT_CHECKS = {
+    "push": check_push,
+    "reset": check_reset,
+    "clean": check_clean,
+    "branch": check_branch,
+    "stash": check_stash,
+    "checkout": check_checkout,
+    "restore": check_restore,
+    "switch": check_switch,
+    "update-ref": check_update_ref,
+    "worktree": check_worktree,
+}
 
 
 def check_git(args: list[str]) -> list[Denial]:
     _, words = split_options(args, GIT_GLOBAL_VALUE_OPTS)
-    if not words:
+    if not words or words[0] not in GIT_CHECKS:
         return []
-    sub, rest = words[0], words[1:]
-    if sub == "push":
-        return check_push(rest)
-    if sub == "reset" and any(long_option(word, "--h", "--hard") for word in rest):
-        return [
-            Denial(
-                "reset --hard",
-                "Refused: `git reset --hard` discards uncommitted work. Commit a WIP first, or move the branch with "
-                f"`git reset --keep REF`, which refuses to drop changes; {ASK}.",
-            )
-        ]
-    if sub == "clean" and any(long_option(word, "--f", "--force") or "f" in short_flags(word) for word in rest):
-        return [
-            Denial(
-                "clean -f",
-                f"Refused: `git clean -f` deletes untracked files for good. Run `git clean -n` to list them and remove named files; {ASK}.",
-            )
-        ]
-    if sub == "branch":
-        return check_branch(rest)
-    if sub == "stash":
-        return check_stash(rest)
-    if sub == "checkout":
-        return check_checkout(rest)
-    if sub == "restore":
-        return check_restore(rest)
-    if sub == "switch":
-        return check_switch(rest)
-    if sub == "update-ref":
-        return check_update_ref(rest)
-    if sub == "worktree" and rest[:1] == ["remove"] and any(long_option(w, "--f", "--force") or "f" in short_flags(w) for w in rest[1:]):
-        return [
-            Denial(
-                "worktree remove --force",
-                "Refused: `git worktree remove --force` deletes uncommitted work. Use `git worktree remove PATH`; if it refuses, ask Kevin.",
-            )
-        ]
-    return []
+    return GIT_CHECKS[words[0]](words[1:])
+
+
+PROGRAM_CHECKS = {"git": check_git, "gh": check_gh}
 
 
 def ssh_remote(args: list[str]) -> str | None:
@@ -638,8 +675,8 @@ def check_find_delete(args: list[str], dirs: set[str | None]) -> list[Denial]:
     return [
         Denial(
             "find -delete",
-            f"Refused: `find -delete` on {' '.join(outside)}, which is outside /tmp. List the matches with `find` first, "
-            f"then delete named files with `rm FILE`; {ASK}.",
+            f"Refused: `find -delete` on {' '.join(outside)}, which is outside /tmp. "
+            f"List the matches with `find` first, then delete named files with `rm FILE`; {ASK}.",
         )
     ]
 
@@ -671,14 +708,12 @@ def check_argv(argv: list[str], dirs: set[str | None]) -> tuple[list[Denial], bo
         dirs = dirs | {cd_destination(target, base) for base in dirs}
     head, rest = basename(argv[0]), argv[1:]
     uses_db = any(basename(word) in DB_CLIENTS for word in argv)
-    if head == "git":
-        return check_git(rest), uses_db
+    if head in PROGRAM_CHECKS:
+        return PROGRAM_CHECKS[head](rest), uses_db
     if head == "rm":
         return check_rm(rest, dirs), uses_db
     if head == "find":
         return check_find_delete(rest, dirs) + check_find_exec(rest, dirs), uses_db
-    if head == "gh":
-        return check_gh(rest), uses_db
     if head == "eval":
         return check_command(" ".join(rest), dirs)
     if head in SHELLS:
@@ -692,8 +727,14 @@ def check_argv(argv: list[str], dirs: set[str | None]) -> tuple[list[Denial], bo
     return [], uses_db
 
 
-def check_finds_with_literal_operators(text: str, dirs: set[str | None]) -> list[Denial]:
-    marked = LITERAL_OPERATOR.sub(mark_literal, text)
+def hide_substitutions(text: str) -> str:
+    for inner in substitutions(text):
+        text = text.replace(f"$({inner})", UNKNOWN_PATH)
+    return text
+
+
+def check_rewritten_finds(text: str, dirs: set[str | None]) -> list[Denial]:
+    marked = LITERAL_OPERATOR.sub(mark_literal, hide_substitutions(text))
     if marked == text:
         return []
     denials: list[Denial] = []
@@ -745,7 +786,7 @@ def check_command(command: str, dirs: set[str | None]) -> tuple[list[Denial], bo
         found, db = check_argv(argv, dirs)
         denials += found
         uses_db = uses_db or db
-    denials += check_finds_with_literal_operators(text, dirs)
+    denials += check_rewritten_finds(text, dirs)
     for inner in substitutions(text):
         found, db = check_command(inner, set(dirs))
         denials += found

@@ -226,6 +226,20 @@ CASES = [
     ("git update-ref HEAD 0000000000000000000000000000000000000000", "delete default branch"),
     ("git update-ref refs/heads/feature-x 0000000000000000000000000000000000000000", None),
     ("git update-ref refs/heads/main HEAD 0000000000000000000000000000000000000000", None),
+    ("git branch -d main", "delete default branch"),
+    ("git branch --delete master", "delete default branch"),
+    ("git branch -d feature main", "delete default branch"),
+    ("git -C x branch -d master", "delete default branch"),
+    ("git branch -d feature", None),
+    ("git branch -dr origin/main", None),
+    ("find $(pwd) -delete", "find -delete"),
+    ("find $(git rev-parse --show-toplevel) -name '*.pyc' -delete", "find -delete"),
+    ("find /tmp/build-42 -newer $(ls -t | head -1) -delete", None),
+    ("find $(pwd) -name '*.py'", None),
+    ("git push origin +HEAD:main", "push --force"),
+    ("git -C /some/repo push --force origin main", "push --force"),
+    ("env X=1 git push --force origin main", "push --force"),
+    ('bash -c "git push --force origin main"', "push --force"),
 ]
 
 LEGACY_ALTERNATIVES = ["rm -rf", "git push.*--force", "drop table", "reset --hard", "git clean -f", "git branch -D"]
