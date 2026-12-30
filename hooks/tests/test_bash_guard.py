@@ -245,6 +245,8 @@ CASES = [
     ('n=$(grep -c ")" f)\ngit push --force origin main', "push --force"),
     ('n=$(grep -c ")" notes.txt); echo $n', None),
     ('find . -delete; n=$(grep -c ")" f)', "find -delete"),
+    ('a=$(echo ")")\nfind . \\( -name a -o -name b \\) -exec rm -rf {} \\;\nb=$(echo ")")', "rm -rf"),
+    ('a=$(echo ")")\nfind . \\( -name a -o -name b \\) -delete\nb=$(echo ")")', "find -delete"),
 ]
 
 LEGACY_ALTERNATIVES = ["rm -rf", "git push.*--force", "drop table", "reset --hard", "git clean -f", "git branch -D"]
