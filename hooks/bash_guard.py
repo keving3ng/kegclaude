@@ -50,7 +50,17 @@ PREFIX_VALUE_OPTS = {
     "xargs": frozenset({"-I", "-L", "-n", "-P", "-s", "-d", "-E", "-a", "--arg-file", "--delimiter", "--max-args", "--max-procs"}),
 }
 GIT_GLOBAL_VALUE_OPTS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"})
-PUSH_VALUE_OPTS = frozenset({"-o", "--push-option", "--repo", "--receive-pack", "--exec"})
+PUSH_VALUE_LONG_OPTS = (
+    ("--rep", "--repo"),
+    ("--pus", "--push-option"),
+    ("--rece", "--receive-pack"),
+    ("--e", "--exec"),
+    ("--recu", "--recurse-submodules"),
+)
+GRAPHQL_QUERY_FIELD = re.compile(r"^(?:-[fF]=?|--(?:raw-)?field=)?query=(.*)$", re.DOTALL)
+GRAPHQL_MUTATION = re.compile(r"\bmutation\b")
+GRAPHQL_DELETE = re.compile(r"\bdelete[A-Z]")
+ZERO_OBJECT_ID = re.compile(r"^(?:0{40}|0{64})$")
 SSH_VALUE_OPTS = frozenset("BbcDEeFIiJLlmOoPpQRSWw")
 
 ASK = "if it is really needed, ask Kevin to run it"
@@ -293,6 +303,14 @@ def prunes_unnamed(refspecs: list[str]) -> bool:
     return not refspecs or any("*" in spec or spec.lstrip("+") == ":" for spec in refspecs)
 
 
+def takes_push_value(word: str) -> bool:
+    return word == "-o" or any(long_option(word, shortest, full) for shortest, full in PUSH_VALUE_LONG_OPTS)
+
+
+def pushes_every_branch(args: list[str]) -> bool:
+    return any(long_option(word, "--al", "--all") or long_option(word, "--b", "--branches") for word in args)
+
+
 def check_push_removal(words: list[str], delete: bool, mirror: bool, prune: bool) -> list[Denial]:
     if mirror:
         return [
@@ -334,7 +352,7 @@ def check_push(args: list[str]) -> list[Denial]:
             lease = True
         elif word == "--force" or "f" in short_flags(word):
             force = True
-        elif word in PUSH_VALUE_OPTS:
+        elif takes_push_value(word):
             skip_next = True
         elif "d" in short_flags(word) or long_option(word, "--de", "--delete"):
             delete = True
@@ -353,6 +371,8 @@ def check_push(args: list[str]) -> list[Denial]:
                 "`git push --force-with-lease origin BRANCH`; never rewrite main or master, ask Kevin.",
             )
         ]
+    if prune and pushes_every_branch(args):
+        words = words[:1]
     removal = check_push_removal(words, delete, mirror, prune)
     if removal or not lease:
         return removal
@@ -394,6 +414,10 @@ def check_switch(args: list[str]) -> list[Denial]:
     return []
 
 
+def is_default_ref(ref: str) -> bool:
+    return ref in {"HEAD", "@"} or (ref.startswith("refs/heads/") and branch_name(ref) in DEFAULT_BRANCHES)
+
+
 def check_update_ref(args: list[str]) -> list[Denial]:
     if any(long_option(word, "--s", "--stdin") for word in args):
         return [
@@ -403,14 +427,15 @@ def check_update_ref(args: list[str]) -> list[Denial]:
                 f"Change one ref with `git update-ref REF NEW OLD`; {ASK}.",
             )
         ]
-    delete = any("d" in short_flags(word) for word in args)
-    default_ref = any(word.startswith("refs/heads/") and branch_name(word) in DEFAULT_BRANCHES for word in args)
-    if not delete or not (default_ref or {"HEAD", "@"} & set(args)):
+    delete = any("d" in short_flags(word) for word in args) and any(is_default_ref(word) for word in args)
+    _, values = split_options(args, frozenset({"-m"}))
+    zeroed = len(values) > 1 and is_default_ref(values[0]) and bool(ZERO_OBJECT_ID.match(values[1]))
+    if not (delete or zeroed):
         return []
     return [
         Denial(
             "delete default branch",
-            f"Refused: `git update-ref -d` on main, master or HEAD deletes the branch and skips the merged check; {ASK}.",
+            f"Refused: `git update-ref` with `-d` or an all-zero value on main, master or HEAD deletes the branch and skips the merged check; {ASK}.",
         )
     ]
 
@@ -424,7 +449,24 @@ def gh_method(args: list[str]) -> set[str]:
     return methods
 
 
+def unsafe_graphql(args: list[str]) -> bool:
+    if any(word.partition("=")[0] == "--input" for word in args):
+        return True
+    queries = [match.group(1) for match in map(GRAPHQL_QUERY_FIELD.match, args) if match]
+    return any(
+        query.startswith("@") or bool(GRAPHQL_MUTATION.search(query) and GRAPHQL_DELETE.search(query)) for query in queries
+    )
+
+
 def check_gh(args: list[str]) -> list[Denial]:
+    if "api" in args and "graphql" in args and unsafe_graphql(args):
+        return [
+            Denial(
+                "gh api graphql delete",
+                "Refused: `gh api graphql` with a delete mutation, or a query from a file or stdin the guard cannot read. "
+                f"Write a read or non-delete query inline with `-f query=...`; {ASK}.",
+            )
+        ]
     if "api" in args and "DELETE" in gh_method(args):
         return [Denial("gh api delete", f"Refused: `gh api` with the DELETE method removes things on GitHub for good; {ASK}.")]
     if [word for word in args if not word.startswith("-")][:2] != ["repo", "delete"]:
